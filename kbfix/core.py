@@ -9,6 +9,9 @@ A layout maps a key (Windows virtual-key code) to one action:
 SOCD (left and right held together, or up and down):
 - left/right: "neutral" (both cancel) or "last" (the newest wins)
 - up/down: "up" (up wins, hitbox standard), "neutral" or "last"
+
+Tournament mode: combo keys and kara keys are macros, so they are still captured (hidden from
+the game) but send nothing.
 """
 FRAME_MS = 1000 / 59.6       # CPS3 runs a little under 60 Hz
 BUTTONS = ("LP", "MP", "HP", "LK", "MK", "HK", "START", "COIN")
@@ -32,8 +35,9 @@ def is_macro(action):
 
 
 class Stick:
-    def __init__(self, layout, socd_x="neutral", socd_y="up"):
-        self.layout = {int(k): parse(v) for k, v in layout.items()}
+    def __init__(self, layout, socd_x="neutral", socd_y="up", tournament=False):
+        self.tournament = tournament
+        self.layout = {int(k): ("off",) if tournament and is_macro(v) else parse(v) for k, v in layout.items()}
         self.socd_x, self.socd_y = socd_x, socd_y
         self.held = {}              # vk -> time pressed (ms)
         self.most = 0               # most keys held at once since reset

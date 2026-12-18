@@ -4,11 +4,11 @@ import os
 import sys
 
 from PySide6.QtCore import QTimer, Qt, Signal, QObject
-from PySide6.QtWidgets import (QApplication, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMainWindow,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMainWindow,
                                QPushButton, QScrollArea, QSpinBox, QTableWidget, QTableWidgetItem, QHeaderView,
                                QVBoxLayout, QWidget, QMessageBox)
 
-from .core import BUTTONS, DEFAULT_LAYOUT, DIRS
+from .core import BUTTONS, DEFAULT_LAYOUT, DIRS, is_macro
 from .keynames import name
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -69,6 +69,12 @@ class Main(QMainWindow):
         self.status = QLabel()
         self.status.setStyleSheet("font-size:12pt; font-weight:700;")
         top.addWidget(self.status, 1)
+        self.tour = QCheckBox("Tournament mode (macros off)")
+        self.tour.setToolTip("Combo keys and kara keys are macros. In tournament mode they stay hidden "
+                             "from the game but send nothing.")
+        self.tour.setChecked(self.cfg.get("tournament", False))
+        self.tour.toggled.connect(self.set_tournament)
+        top.addWidget(self.tour)
         self.toggle = QPushButton("Turn off (F8)")
         self.toggle.clicked.connect(self.flip)
         top.addWidget(self.toggle)
@@ -164,6 +170,11 @@ class Main(QMainWindow):
         self.cfg[k] = v
         self.save()
 
+    def set_tournament(self, on):
+        self.cfg["tournament"] = on
+        self.save()
+        self.fill_table()
+
     def default_layout(self):
         self.cfg["layout"] = {str(k): v for k, v in DEFAULT_LAYOUT.items()}
         self.save()
@@ -180,7 +191,10 @@ class Main(QMainWindow):
         self.table.setRowCount(len(items))
         for r, (vk, a) in enumerate(items):
             self.table.setItem(r, 0, QTableWidgetItem(name(int(vk))))
-            self.table.setItem(r, 1, QTableWidgetItem(self.describe(a)))
+            text = self.describe(a)
+            if is_macro(a):
+                text += "  [macro: off in tournament mode]" if self.cfg.get("tournament") else "  [macro]"
+            self.table.setItem(r, 1, QTableWidgetItem(text))
             b = QPushButton("Change")
             b.clicked.connect(lambda _=False, vk=vk: self.change(int(vk)))
             self.table.setCellWidget(r, 2, b)

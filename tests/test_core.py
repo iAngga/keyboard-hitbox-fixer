@@ -49,6 +49,13 @@ class StickTests(unittest.TestCase):
         self.assertTrue(is_macro("LP+LK"))
         self.assertTrue(is_macro(LAYOUT[KARA]))
 
+    def test_tournament_blocks_macros(self):
+        s = Stick(LAYOUT, tournament=True)
+        press(s, T, KARA, P, L, t=0)
+        self.assertTrue(s.handles(T) and s.handles(KARA))      # still hidden from the game
+        self.assertEqual(s.output(100), (-1, 0, frozenset({"LP"})))
+        self.assertIsNone(s.next_due(0))
+
 
 if __name__ == "__main__":
     unittest.main()

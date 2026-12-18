@@ -31,6 +31,11 @@ XBOX = {"LP": "X", "MP": "Y", "HP": "RIGHT_SHOULDER", "LK": "A", "MK": "B", "HK"
         "START": "START", "COIN": "BACK"}
 
 
+def make_stick(cfg):
+    return Stick(cfg["layout"], cfg.get("socd_x", "neutral"), cfg.get("socd_y", "up"),
+                 cfg.get("tournament", False))
+
+
 class Fixer:
     """Owns the hook thread and the pad. `on_change` is called (from other threads) after every update."""
 
@@ -39,7 +44,7 @@ class Fixer:
         self.on_change = on_change or (lambda: None)
         self.enabled = True
         self.lock = threading.RLock()
-        self.stick = Stick(cfg["layout"], cfg.get("socd_x", "neutral"), cfg.get("socd_y", "up"))
+        self.stick = make_stick(cfg)
         self.out = (0, 0, frozenset())
         self.pad = None
         self.thread_id = None
@@ -51,7 +56,7 @@ class Fixer:
     def reconfigure(self, cfg):
         with self.lock:
             self.cfg = cfg
-            self.stick = Stick(cfg["layout"], cfg.get("socd_x", "neutral"), cfg.get("socd_y", "up"))
+            self.stick = make_stick(cfg)
             self.send(self.now())
 
     @staticmethod

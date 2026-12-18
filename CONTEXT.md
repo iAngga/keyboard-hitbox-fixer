@@ -22,11 +22,11 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 - Combo keys: one key presses several buttons (for example LP+LK throw). **Macro.**
 - Kara keys: press one button, then add others n frames later (for example MK then LP+LK = kara throw). **Macro.**
 - Mapped keys are hidden from other programs, so the emulator only sees the pad.
+- Tournament mode: one switch turns off every macro (combo and kara keys). The keys stay hidden from the game but send nothing. The layout table marks each macro.
 - Key tester and a "most keys held at once" meter for checking rollover.
 
 ### Planned (skeleton next steps)
 - Profiles per game (3rd Strike, other FBNeo games) with different frame rates.
-- Tournament mode: one switch that turns off every macro (combo and kara keys).
 - Input history overlay (frame by frame), like a training-mode display.
 - Rollover check: a wizard that asks for the hardest chords in the layout and reports which ones the keyboard drops, then suggests a layout change or a combo key.
 - Single instance and a Desktop shortcut, as in Melee Tuner.
