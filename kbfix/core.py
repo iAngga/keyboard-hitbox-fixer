@@ -37,6 +37,7 @@ def is_macro(action):
 class Stick:
     def __init__(self, layout, socd_x="neutral", socd_y="up", tournament=False):
         self.tournament = tournament
+        self.raw_layout = {int(k): v for k, v in layout.items()}     # as written in the config
         self.layout = {int(k): ("off",) if tournament and is_macro(v) else parse(v) for k, v in layout.items()}
         self.socd_x, self.socd_y = socd_x, socd_y
         self.held = {}              # vk -> time pressed (ms)
@@ -109,10 +110,7 @@ def match_devices(saved, hwids):
 
 DEFAULT_LAYOUT = {   # hitbox style for 3rd Strike (Fightcade, FBNeo sfiii3nr1); VK codes; same for P1 and P2
     0x41: "left", 0x53: "down", 0x44: "right", 0x20: "up",           # A S D Space
-    0x4A: "LP", 0x4B: "MP", 0x4C: "HP",                              # J K L
-    0x4E: "LK", 0x4D: "MK", 0xBC: "HK",                              # N M ,
-    0x50: "LP+LK",                                                   # P: throw on one key (macro)
-    0xBA: {"kara": ["MK", "LP+LK"], "frames": 1},                    # ; : kara throw (macro)
-    0xDB: "HP+HK",                                                   # [ : taunt, Personal Action (macro)
+    0x4A: "LP", 0x4B: "MP", 0x4C: "HP", 0xBA: "LP+MP+HP",            # J K L ;   (; = 3P, macro)
+    0x4E: "LK", 0x4D: "MK", 0xBC: "HK", 0xBE: "LK+MK+HK",            # N M , .   (. = 3K, macro)
     0x0D: "START", 0x08: "COIN",                                     # Enter, Backspace
 }

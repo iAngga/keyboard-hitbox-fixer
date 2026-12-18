@@ -9,7 +9,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGrid
                                QLabel, QMainWindow, QMessageBox, QPushButton, QScrollArea, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
-from . import fbneo
+from . import fbneo, padlist
+from .visual import STYLES, PlayerView
 from .core import BUTTONS, DEFAULT_LAYOUT, DIRS, is_macro
 from .keynames import name
 
@@ -158,6 +159,21 @@ class Main(QMainWindow):
         lay.addWidget(c)
 
         c, cl = card("Live")
+        views = QHBoxLayout()
+        self.views = []
+        for i in range(2):
+            col = QVBoxLayout()
+            pv = PlayerView(f"P{i + 1}", lambda i=i: self.pad_source(i),
+                            self.cfg.get("view_styles", ["Keyboard", "Hitbox"])[i])
+            col.addWidget(pv)
+            cb = QComboBox()
+            cb.addItems([f"Show P{i + 1} as {s.lower()}" for s in STYLES])
+            cb.setCurrentIndex(STYLES.index(pv.style))
+            cb.currentIndexChanged.connect(lambda j, i=i: self.set_view(i, j))
+            col.addWidget(cb)
+            views.addLayout(col)
+            self.views.append(pv)
+        cl.addLayout(views)
         self.live = QLabel()
         self.live.setStyleSheet("font-family:Consolas; font-size:12pt;")
         cl.addWidget(self.live)
@@ -232,9 +248,9 @@ class Main(QMainWindow):
             "Use 'Auto map' below, or in 3rd Strike press F5 and map each player by hand: "
             "D-pad or stick = directions, X = LP, Y = MP, RB = HP, A = LK, B = MK, RT = HK, Start = Start, "
             "Back = Coin.\n"
-            "Default keys (P1 and P2): A S D = left, down, right, Space = up; J K L = LP MP HP; N M , = LK MK HK; "
-            "P = throw (LP+LK, combo key, macro); ; = kara throw (MK, then LP+LK 1 frame later, macro); "
-            "[ = taunt (HP+HK, macro); Enter = Start; Backspace = Coin.\n"
+            "Default keys (P1 and P2): A S D = left, down, right, Space = up; J K L = LP MP HP; "
+            "; = LP+MP+HP (3P, combo key, macro); N M , = LK MK HK; . = LK+MK+HK (3K, combo key, macro); "
+            "Enter = Start; Backspace = Coin.\n"
             "Other virtual pads (for example Melee Tuner) take controller slots too: close them first so "
             "P1 and P2 keep their numbers."))
         lay.addWidget(c)
@@ -258,7 +274,13 @@ class Main(QMainWindow):
             self.joy.append(cb)
         g.setColumnStretch(2, 1)
         cl.addLayout(g)
+        self.pads_note = QLabel()
+        self.pads_note.setTextFormat(Qt.RichText)
+        cl.addWidget(self.pads_note)
         row = QHBoxLayout()
+        b = QPushButton("Refresh controller list")
+        b.clicked.connect(self.list_pads)
+        row.addWidget(b)
         b = QPushButton("Auto map", objectName="primary")
         b.clicked.connect(self.auto_map)
         row.addWidget(b)
@@ -269,6 +291,7 @@ class Main(QMainWindow):
         cl.addLayout(row)
         self.map_note = QLabel()
         cl.addWidget(self.map_note)
+        self.list_pads()
         lay.addWidget(c)
         lay.addStretch()
 
@@ -359,7 +382,35 @@ class Main(QMainWindow):
         self.cfg[PLAYER_KEYS[1 - i]] = json.loads(json.dumps(self.layout()))
         self.save()
 
+    # ---------- live view ----------
+    def pad_source(self, i):
+        fx = self.fx
+        if fx is None or i >= len(fx.pads):
+            return None, None
+        return fx.pads[i], fx
+
+    def set_view(self, i, j):
+        styles = list(self.cfg.get("view_styles", ["Keyboard", "Hitbox"]))
+        styles[i] = STYLES[j]
+        self.cfg["view_styles"] = styles
+        self.views[i].set_style(STYLES[j])
+        self.save()
+
     # ---------- Fightcade ----------
+    def list_pads(self):
+        """Names of the controllers, numbered the way FBNeo numbers them."""
+        names = padlist.controllers()
+        for cb in self.joy:
+            for n in range(4):
+                label = f"Controller {n}" + (f": {names[n]}" if n < len(names) else " (not plugged in)")
+                cb.setItemText(n + 1, label)
+        if names:
+            rows = "".join(f"<br>&nbsp;&nbsp;{n}: {name}" for n, name in enumerate(names))
+            self.pads_note.setText(f"Controllers now (FBNeo order):{rows}<br><span style='color:{DIM}'>"
+                                   "This app's pads are named 'Controller (XBOX 360 For Windows)'.</span>")
+        else:
+            self.pads_note.setText("No controller found. Turn the fixer on, then press Refresh.")
+
     def set_joys(self, _=None):
         self.cfg["fc_joys"] = [cb.currentIndex() for cb in self.joy]
         self.save()
@@ -495,6 +546,8 @@ class Main(QMainWindow):
             lines.append(f"P{i + 1}  Stick {arrows[(x, y)]}    Buttons: "
                          f"{' '.join(b for b in BUTTONS if b in btn) or '-'}")
         self.live.setText("\n".join(lines))
+        for pv in self.views:
+            pv.update()
         held = sorted(fx.raw)
         fx.raw_most = max(fx.raw_most, len(held))
         self.roll.setText(f"Held now ({len(held)}): {', '.join(name(k) for k in held) or '-'}\n"

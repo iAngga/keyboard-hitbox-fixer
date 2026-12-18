@@ -27,17 +27,25 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 - Mapped keys are hidden from other programs, so the emulator only sees the pad.
 - Tournament mode: one switch turns off every macro (combo and kara keys). The keys stay hidden from the game but send nothing. The layout table marks each macro.
 - Two players on one PC: P1 and P2 on their own keyboards, main keyboard untouched (Interception driver).
-- Default layout for 3rd Strike, the same for P1 and P2: A S D + Space, J K L = LP MP HP, N M , = LK MK HK, Enter = Start, Backspace = Coin.
+- Default layout for 3rd Strike, the same for P1 and P2: A S D = left, down, right, Space = up; J K L = LP MP HP; ; = 3P (macro); N M , = LK MK HK; . = 3K (macro); Enter = Start; Backspace = Coin.
+- Live view (`kbfix/visual.py`) for P1 and P2, each shown as a hitbox or as the keyboard with its mapped keys.
+- Auto map lists the controllers by name, in FBNeo's order (`kbfix/padlist.py`, DirectInput).
 - Auto map (`kbfix/fbneo.py`): writes the virtual pads into Fightcade's `emulator/fbneo/config/games/sfiii3nr1.ini`, so no F5 remapping. Backs up the old mapping once; Restore puts it back (for example P2 back to a real pad). FBNeo must be closed, because it saves its mapping on exit.
 - A player's keyboard that is unplugged and plugged back in drives that player again.
 - The virtual pad sends the left stick and the D-pad together.
 - Exe with its own icon, Desktop shortcut, single instance.
 - Key tester and a "most keys held at once" meter for checking rollover.
 
-### Planned (skeleton next steps)
-- Profiles per game (3rd Strike, other FBNeo games) with different frame rates.
-- Input history overlay (frame by frame), like a training-mode display.
-- Rollover check: a wizard that asks for the hardest chords in the layout and reports which ones the keyboard drops, then suggests a layout change or a combo key.
+### Planned (picked by the user, 2026-12-18)
+- **Display**: input history per frame; always-on-top overlay over Fightcade; local page for OBS.
+- **Practice**: motion trainer (DP, half circle, 360) for keyboards and real controllers; kara throw timing test without the macro.
+- **Profiles**: profile per game; hotkey to switch profile; share a layout as a file or code.
+- **App**: tray icon; start with Windows; run Auto map by itself before 3rd Strike starts.
+- **Latency**: measure key-to-pad delay; check keyboard polling rate; stamp each input with its CPS3 frame.
+- **Devices**: rollover wizard; real controllers pass through the app (same SOCD, practice and view); SOCD per player.
+- **Safety**: panic key that releases every keyboard; watchdog that releases keyboards if the input loop stalls; diagnostic log.
+- **Fightcade**: show when 3rd Strike is running; warn when the controller order changed since the last Auto map; swap P1 and P2 keyboards.
+- Profiles per game also need the frame rate per game.
 
 ## Facts and limits
 - FBNeo joystick input codes: `0x4000 | joystick << 8 | code`; 0x00-0x03 stick left/right/up/down, 0x04 RT, 0x05 LT, 0x80+n button n+1 (A B X Y LB RB Back Start). Checked against the user's own hand-made Xbox pad mapping in sfiii3nr1.ini.
