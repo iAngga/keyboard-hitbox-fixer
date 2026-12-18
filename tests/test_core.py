@@ -1,5 +1,5 @@
 import unittest
-from kbfix.core import FRAME_MS, Stick, is_macro
+from kbfix.core import FRAME_MS, Stick, is_macro, match_devices
 
 L, R, U, D, P, K, T, KARA = 1, 2, 3, 4, 5, 6, 7, 8
 LAYOUT = {L: "left", R: "right", U: "up", D: "down", P: "LP", K: "LK", T: "LP+LK",
@@ -55,6 +55,19 @@ class StickTests(unittest.TestCase):
         self.assertTrue(s.handles(T) and s.handles(KARA))      # still hidden from the game
         self.assertEqual(s.output(100), (-1, 0, frozenset({"LP"})))
         self.assertIsNone(s.next_due(0))
+
+
+class MatchDevicesTests(unittest.TestCase):
+    def test_same_slot_wins(self):
+        saved = [{"dev": 2, "hwid": "KB"}, {"dev": 3, "hwid": "KB"}]
+        self.assertEqual(match_devices(saved, {1: "MAIN", 2: "KB", 3: "KB"}), [2, 3])
+
+    def test_moved_slot_found_by_hwid(self):
+        saved = [{"dev": 2, "hwid": "A"}, None]
+        self.assertEqual(match_devices(saved, {1: "MAIN", 4: "A"}), [4, None])
+
+    def test_unplugged(self):
+        self.assertEqual(match_devices([{"dev": 2, "hwid": "A"}, None], {1: "MAIN"}), [None, None])
 
 
 if __name__ == "__main__":

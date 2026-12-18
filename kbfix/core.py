@@ -86,11 +86,33 @@ class Stick:
         return min(due) if due else None
 
 
-DEFAULT_LAYOUT = {   # hitbox style; VK codes
+def match_devices(saved, hwids):
+    """Find each player's keyboard again after a restart.
+
+    saved: per player {"dev": n, "hwid": s} or None. hwids: {dev: hwid} of keyboards plugged in now.
+    Same slot and same hardware id wins; else the first free slot with that hardware id
+    (two identical keyboards share an id, so the slot breaks the tie). Returns per player dev or None.
+    """
+    out, used = [None] * len(saved), set()
+    for i, s in enumerate(saved):
+        if s and hwids.get(s.get("dev")) == s.get("hwid"):
+            out[i] = s["dev"]
+            used.add(s["dev"])
+    for i, s in enumerate(saved):
+        if s and out[i] is None:
+            free = [d for d in sorted(hwids) if d not in used and hwids[d] == s.get("hwid")]
+            if free:
+                out[i] = free[0]
+                used.add(free[0])
+    return out
+
+
+DEFAULT_LAYOUT = {   # hitbox style for 3rd Strike (Fightcade, FBNeo sfiii3nr1); VK codes
     0x41: "left", 0x53: "down", 0x44: "right", 0x20: "up",           # A S D Space
     0x55: "LP", 0x49: "MP", 0x4F: "HP",                              # U I O
     0x4A: "LK", 0x4B: "MK", 0x4C: "HK",                              # J K L
     0x50: "LP+LK",                                                   # P: throw on one key
     0xBA: {"kara": ["MK", "LP+LK"], "frames": 1},                    # ; : kara throw
+    0xDB: "HP+HK",                                                   # [ : taunt (Personal Action)
     0x0D: "START", 0x08: "COIN",                                     # Enter, Backspace
 }

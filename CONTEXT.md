@@ -11,7 +11,10 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 
 ## How it is built
 - **Core** (`kbfix/core.py`): `Stick` takes key events with a time stamp and returns `(x, y, buttons)`. No Windows or Qt code.
-- **Windows layer** (`kbfix/winio.py`): hook thread (keys in), timer thread (kara second press, 1 ms timer plus a short spin), virtual pad out. F8 turns it on and off.
+- **Windows layer** (`kbfix/winio.py`): a `Pad` per player, a timer thread (kara second press, 1 ms timer plus a short spin). F8 turns it on and off. Two input modes:
+  - **One keyboard** (`HookFixer`): low-level hook, P1 only, no driver. Mapped keys are taken from every keyboard.
+  - **Separate keyboards** (`intercept.MultiFixer`): the Interception driver tells keyboards apart. P1 and P2 each get a keyboard and a virtual pad; every other keyboard types as normal. Keyboards are saved by slot and hardware id (`core.match_devices`).
+- **Launch**: `bin/KeyboardHitboxFixer.exe` (a renamed `pythonw` copy, built by `tools/build_exe.py`), Desktop and Start Menu shortcuts from `tools/make_shortcut.ps1`. One instance only.
 - **GUI** (`kbfix/gui.py`): layout table with press-to-remap, SOCD choice, key tester, rollover meter. Config in `data/config.json`.
 - **Input pipeline**, in order: hook → mapped key? → `Stick.key` → SOCD → buttons, combo keys, kara keys → pad.
 
@@ -23,13 +26,15 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 - Kara keys: press one button, then add others n frames later (for example MK then LP+LK = kara throw). **Macro.**
 - Mapped keys are hidden from other programs, so the emulator only sees the pad.
 - Tournament mode: one switch turns off every macro (combo and kara keys). The keys stay hidden from the game but send nothing. The layout table marks each macro.
+- Two players on one PC: P1 and P2 on their own keyboards, main keyboard untouched (Interception driver).
+- Default layout and setup text for 3rd Strike in Fightcade (sfiii3nr1).
+- Exe with its own icon, Desktop shortcut, single instance.
 - Key tester and a "most keys held at once" meter for checking rollover.
 
 ### Planned (skeleton next steps)
 - Profiles per game (3rd Strike, other FBNeo games) with different frame rates.
 - Input history overlay (frame by frame), like a training-mode display.
 - Rollover check: a wizard that asks for the hardest chords in the layout and reports which ones the keyboard drops, then suggests a layout change or a combo key.
-- Single instance and a Desktop shortcut, as in Melee Tuner.
 
 ## Facts and limits
 - CPS3 runs at about 59.6 Hz, so one frame is about 16.8 ms (`FRAME_MS`).
@@ -38,4 +43,5 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 - Starting the fixer adds a virtual pad, which can shift XInput slots used by other apps (for example Melee Tuner).
 
 ## Data (not in git)
+- `bin/`: built exe and `interception.dll`.
 - `data/config.json`: layout and SOCD settings.

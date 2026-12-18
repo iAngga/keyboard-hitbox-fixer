@@ -1,4 +1,10 @@
-"""Windows side: low-level keyboard hook in, virtual Xbox 360 pad (ViGEm) out."""
+"""Windows side: keys in, virtual Xbox 360 pads (ViGEm) out.
+
+Two ways to read keys:
+- HookFixer: one keyboard, low-level hook, one pad (P1). No driver needed, but every keyboard counts.
+- MultiFixer (intercept.py): Interception driver, each keyboard is told apart. Keyboards given to P1/P2
+  drive their own pad; every other keyboard types as normal.
+"""
 import ctypes
 import threading
 import time
@@ -26,50 +32,36 @@ class KBD(ctypes.Structure):
 LLKHF_INJECTED = 0x10
 PAUSE_KEY = 0x77            # F8 turns the fixer on and off
 
-# GameCube-free, fight stick style mapping onto an Xbox pad (set the same in Fightcade/FBNeo once)
+# Fight stick style mapping onto an Xbox pad (map it the same in Fightcade/FBNeo once)
 XBOX = {"LP": "X", "MP": "Y", "HP": "RIGHT_SHOULDER", "LK": "A", "MK": "B", "HK": "RT",
         "START": "START", "COIN": "BACK"}
+LAYOUT_KEYS = ("layout", "p2_layout")      # config key of each player's layout
 
 
-def make_stick(cfg):
-    return Stick(cfg["layout"], cfg.get("socd_x", "neutral"), cfg.get("socd_y", "up"),
+def make_stick(cfg, key="layout"):
+    return Stick(cfg.get(key) or cfg["layout"], cfg.get("socd_x", "neutral"), cfg.get("socd_y", "up"),
                  cfg.get("tournament", False))
 
 
-class Fixer:
-    """Owns the hook thread and the pad. `on_change` is called (from other threads) after every update."""
+class Pad:
+    """One player: a Stick and the virtual pad it drives."""
 
-    def __init__(self, cfg, on_change=None):
-        self.cfg = cfg
-        self.on_change = on_change or (lambda: None)
-        self.enabled = True
-        self.lock = threading.RLock()
-        self.stick = make_stick(cfg)
+    def __init__(self, stick):
+        self.stick = stick
         self.out = (0, 0, frozenset())
-        self.pad = None
-        self.thread_id = None
-        self.wake = threading.Event()
-        self.running = False
-        self.log = []               # (ms, text) of key events for the tester
-        self.raw = set()            # every key the keyboard reports as held, mapped or not
+        self.vg = None
 
-    def reconfigure(self, cfg):
-        with self.lock:
-            self.cfg = cfg
-            self.stick = make_stick(cfg)
-            self.send(self.now())
+    def open(self):
+        import vgamepad as vg
+        self.vg = vg.VX360Gamepad()
 
-    @staticmethod
-    def now():
-        return time.perf_counter() * 1000
-
-    # ---------- output ----------
-    def send(self, t):
-        x, y, btn = out = self.stick.output(t) if self.enabled else (0, 0, frozenset())
+    def send(self, t, enabled):
+        """Push the current state to the pad. True if it changed."""
+        x, y, btn = out = self.stick.output(t) if enabled else (0, 0, frozenset())
         if out == self.out:
-            return
+            return False
         self.out = out
-        if self.pad:
+        if self.vg:
             import vgamepad as vg
             B = vg.XUSB_BUTTON
             mask = 0
@@ -83,52 +75,74 @@ class Fixer:
                     rt = 255
                 else:
                     mask |= getattr(B, "XUSB_GAMEPAD_" + name)
-            r = self.pad.report
+            r = self.vg.report
             r.wButtons, r.bRightTrigger, r.bLeftTrigger = mask, rt, 0
-            self.pad.update()
+            self.vg.update()
+        return True
+
+    def close(self):
+        if self.vg:
+            self.vg.reset()
+            self.vg.update()
+            self.vg = None
+
+
+class Fixer:
+    """Shared part: pads, kara timer, on/off. `on_change` is called (from other threads) after every update."""
+    players = 1
+
+    def __init__(self, cfg, on_change=None):
+        self.cfg = cfg
+        self.on_change = on_change or (lambda: None)
+        self.enabled = True
+        self.lock = threading.RLock()
+        self.pads = [Pad(make_stick(cfg, LAYOUT_KEYS[i])) for i in range(self.players)]
+        self.wake = threading.Event()
+        self.running = False
+        self.raw = set()            # every key the keyboards report as held, mapped or not
+        self.raw_most = 0
+
+    # P1 shortcuts, used by the window
+    @property
+    def stick(self):
+        return self.pads[0].stick
+
+    @property
+    def out(self):
+        return self.pads[0].out
+
+    def reconfigure(self, cfg):
+        with self.lock:
+            self.cfg = cfg
+            for i, p in enumerate(self.pads):
+                p.stick = make_stick(cfg, LAYOUT_KEYS[i])
+            self.send(self.now())
+
+    @staticmethod
+    def now():
+        return time.perf_counter() * 1000
+
+    def send(self, t):
+        changed = False
+        for p in self.pads:
+            changed |= p.send(t, self.enabled)
+        if changed:
+            self.on_change()
+
+    def toggle(self):
+        self.enabled = not self.enabled
+        with self.lock:
+            self.send(self.now())
         self.on_change()
-
-    # ---------- keyboard ----------
-    def _hook(self, code, wp, lp):
-        if code == 0:
-            k = ctypes.cast(lp, ctypes.POINTER(KBD)).contents
-            if not k.flags & LLKHF_INJECTED:
-                down = wp in (0x100, 0x104)
-                t = self.now()
-                (self.raw.add if down else self.raw.discard)(k.vk)
-                if down and k.vk == PAUSE_KEY and k.vk not in self._rep:
-                    self.enabled = not self.enabled
-                    with self.lock:
-                        self.send(t)
-                if down:
-                    self._rep.add(k.vk)
-                else:
-                    self._rep.discard(k.vk)
-                if self.enabled and self.stick.handles(k.vk):
-                    with self.lock:
-                        self.stick.key(k.vk, down, t)
-                        self.send(t)
-                    self.wake.set()
-                    return 1                    # the game must not also see the raw key
-                self.on_change()
-        return u32.CallNextHookEx(None, code, wp, lp)
-
-    def _hook_loop(self):
-        self._rep = set()
-        self.thread_id = k32.GetCurrentThreadId()
-        self._proc = HOOKPROC(self._hook)
-        self.hook = u32.SetWindowsHookExW(13, self._proc, None, 0)
-        msg = wintypes.MSG()
-        while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
-            pass
-        u32.UnhookWindowsHookEx(self.hook)
 
     def _timer_loop(self):
         """Fires kara second presses on time (1 ms resolution)."""
         ctypes.WinDLL("winmm").timeBeginPeriod(1)
         while self.running:
             with self.lock:
-                due = self.stick.next_due(self.now())
+                t = self.now()
+                due = [d for p in self.pads if (d := p.stick.next_due(t)) is not None]
+            due = min(due) if due else None
             wait = 0.05 if due is None else max(0.0, (due - self.now()) / 1000)
             if wait > 0.002:
                 self.wake.wait(wait - 0.0015)
@@ -140,18 +154,69 @@ class Fixer:
                 self.send(self.now())
         ctypes.WinDLL("winmm").timeEndPeriod(1)
 
+    def _input_loop(self):
+        raise NotImplementedError
+
     def start(self):
-        import vgamepad as vg
-        self.pad = vg.VX360Gamepad()
+        for p in self.pads:                     # P1 first, so it gets the lower XInput slot
+            p.open()
         self.running = True
-        threading.Thread(target=self._hook_loop, daemon=True).start()
+        self._in = threading.Thread(target=self._input_loop, daemon=True)
+        self._in.start()
         threading.Thread(target=self._timer_loop, daemon=True).start()
 
     def stop(self):
         self.running = False
         self.wake.set()
+        for p in self.pads:
+            p.close()
+
+
+class HookFixer(Fixer):
+    """One keyboard for everything: a low-level hook takes the mapped keys from every keyboard."""
+
+    def __init__(self, cfg, on_change=None):
+        super().__init__(cfg, on_change)
+        self.thread_id = None
+        self._rep = set()
+
+    def _hook(self, code, wp, lp):
+        if code == 0:
+            k = ctypes.cast(lp, ctypes.POINTER(KBD)).contents
+            if not k.flags & LLKHF_INJECTED:
+                down = wp in (0x100, 0x104)
+                t = self.now()
+                (self.raw.add if down else self.raw.discard)(k.vk)
+                if down and k.vk == PAUSE_KEY and k.vk not in self._rep:
+                    self.toggle()
+                (self._rep.add if down else self._rep.discard)(k.vk)
+                if self.enabled and self.stick.handles(k.vk):
+                    with self.lock:
+                        self.stick.key(k.vk, down, t)
+                        self.send(t)
+                    self.wake.set()
+                    return 1                    # the game must not also see the raw key
+                self.on_change()
+        return u32.CallNextHookEx(None, code, wp, lp)
+
+    def _input_loop(self):
+        self.thread_id = k32.GetCurrentThreadId()
+        self._proc = HOOKPROC(self._hook)
+        self.hook = u32.SetWindowsHookExW(13, self._proc, None, 0)
+        msg = wintypes.MSG()
+        while u32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            pass
+        u32.UnhookWindowsHookEx(self.hook)
+
+    def stop(self):
+        super().stop()
         if self.thread_id:
             u32.PostThreadMessageW(self.thread_id, 0x12, 0, 0)     # WM_QUIT
-        if self.pad:
-            self.pad.reset()
-            self.pad.update()
+
+
+def make_fixer(cfg, on_change=None):
+    """The fixer the config asks for. Raises RuntimeError if the Interception driver is missing."""
+    if cfg.get("mode") == "multi":
+        from .intercept import MultiFixer
+        return MultiFixer(cfg, on_change)
+    return HookFixer(cfg, on_change)
