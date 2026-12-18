@@ -77,6 +77,7 @@ class Pad:
                     mask |= getattr(B, "XUSB_GAMEPAD_" + name)
             r = self.vg.report
             r.wButtons, r.bRightTrigger, r.bLeftTrigger = mask, rt, 0
+            r.sThumbLX, r.sThumbLY = x * 32767, y * 32767     # stick too, so either mapping works
             self.vg.update()
         return True
 

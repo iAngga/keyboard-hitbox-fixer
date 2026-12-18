@@ -107,12 +107,12 @@ def match_devices(saved, hwids):
     return out
 
 
-DEFAULT_LAYOUT = {   # hitbox style for 3rd Strike (Fightcade, FBNeo sfiii3nr1); VK codes
+DEFAULT_LAYOUT = {   # hitbox style for 3rd Strike (Fightcade, FBNeo sfiii3nr1); VK codes; same for P1 and P2
     0x41: "left", 0x53: "down", 0x44: "right", 0x20: "up",           # A S D Space
-    0x55: "LP", 0x49: "MP", 0x4F: "HP",                              # U I O
-    0x4A: "LK", 0x4B: "MK", 0x4C: "HK",                              # J K L
-    0x50: "LP+LK",                                                   # P: throw on one key
-    0xBA: {"kara": ["MK", "LP+LK"], "frames": 1},                    # ; : kara throw
-    0xDB: "HP+HK",                                                   # [ : taunt (Personal Action)
+    0x4A: "LP", 0x4B: "MP", 0x4C: "HP",                              # J K L
+    0x4E: "LK", 0x4D: "MK", 0xBC: "HK",                              # N M ,
+    0x50: "LP+LK",                                                   # P: throw on one key (macro)
+    0xBA: {"kara": ["MK", "LP+LK"], "frames": 1},                    # ; : kara throw (macro)
+    0xDB: "HP+HK",                                                   # [ : taunt, Personal Action (macro)
     0x0D: "START", 0x08: "COIN",                                     # Enter, Backspace
 }

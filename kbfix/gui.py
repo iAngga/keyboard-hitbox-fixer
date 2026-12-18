@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGrid
                                QLabel, QMainWindow, QMessageBox, QPushButton, QScrollArea, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
+from . import fbneo
 from .core import BUTTONS, DEFAULT_LAYOUT, DIRS, is_macro
 from .keynames import name
 
@@ -228,13 +229,46 @@ class Main(QMainWindow):
         c, cl = card("Game setup: 3rd Strike in Fightcade")
         cl.addWidget(QLabel(
             "Each player is an Xbox 360 controller. P1 is made first, so it is the first controller.\n"
-            "In Fightcade open 3rd Strike (sfiii3nr1), then Input → Map Game Inputs (F5) and map each player once: "
-            "D-pad = stick, X = LP, Y = MP, RB = HP, A = LK, B = MK, RT = HK, Start = Start, Back = Coin.\n"
-            "Default keys: A S D = left, down, right, Space = up; U I O = LP MP HP; J K L = LK MK HK; "
+            "Use 'Auto map' below, or in 3rd Strike press F5 and map each player by hand: "
+            "D-pad or stick = directions, X = LP, Y = MP, RB = HP, A = LK, B = MK, RT = HK, Start = Start, "
+            "Back = Coin.\n"
+            "Default keys (P1 and P2): A S D = left, down, right, Space = up; J K L = LP MP HP; N M , = LK MK HK; "
             "P = throw (LP+LK, combo key, macro); ; = kara throw (MK, then LP+LK 1 frame later, macro); "
             "[ = taunt (HP+HK, macro); Enter = Start; Backspace = Coin.\n"
             "Other virtual pads (for example Melee Tuner) take controller slots too: close them first so "
             "P1 and P2 keep their numbers."))
+        lay.addWidget(c)
+
+        c, cl = card("Auto map Fightcade (3rd Strike)")
+        cl.addWidget(QLabel(
+            "Writes the controllers into FBNeo's 3rd Strike config, so no remapping in F5. Close 3rd Strike first: "
+            "FBNeo saves its own mapping when it closes. The first time, the old mapping is backed up, and "
+            "'Restore' puts it back (for example to give P2 back to a real controller).\n"
+            "Controller number: 0 is the first controller Windows lists. With only this app's pads plugged in, "
+            "P1 = 0 and P2 = 1."))
+        g = QGridLayout()
+        self.joy = []
+        for i in range(2):
+            g.addWidget(QLabel(f"P{i + 1}"), i, 0)
+            cb = QComboBox()
+            cb.addItems(["Leave as it is"] + [f"Controller {n}" for n in range(4)])
+            cb.setCurrentIndex(self.cfg.get("fc_joys", [1, 2])[i])
+            cb.currentIndexChanged.connect(self.set_joys)
+            g.addWidget(cb, i, 1)
+            self.joy.append(cb)
+        g.setColumnStretch(2, 1)
+        cl.addLayout(g)
+        row = QHBoxLayout()
+        b = QPushButton("Auto map", objectName="primary")
+        b.clicked.connect(self.auto_map)
+        row.addWidget(b)
+        b = QPushButton("Restore")
+        b.clicked.connect(self.restore_map)
+        row.addWidget(b)
+        row.addStretch()
+        cl.addLayout(row)
+        self.map_note = QLabel()
+        cl.addWidget(self.map_note)
         lay.addWidget(c)
         lay.addStretch()
 
@@ -324,6 +358,40 @@ class Main(QMainWindow):
         i = self.who.currentIndex()
         self.cfg[PLAYER_KEYS[1 - i]] = json.loads(json.dumps(self.layout()))
         self.save()
+
+    # ---------- Fightcade ----------
+    def set_joys(self, _=None):
+        self.cfg["fc_joys"] = [cb.currentIndex() for cb in self.joy]
+        self.save()
+
+    @staticmethod
+    def fbneo_running():
+        import subprocess
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq fcadefbneo.exe", "/NH"], capture_output=True,
+                             text=True, creationflags=0x08000000).stdout
+        return "fcadefbneo.exe" in out.lower()
+
+    def auto_map(self):
+        if self.fbneo_running():
+            self.map_note.setText(f"<span style='color:{WARN}'>Close 3rd Strike (FBNeo) first, then try again."
+                                  "</span>")
+            return
+        joys = {i + 1: (cb.currentIndex() - 1 if cb.currentIndex() else None) for i, cb in enumerate(self.joy)}
+        try:
+            path = fbneo.apply(joys, self.cfg.get("fc_dir", fbneo.DEFAULT_DIR))
+        except OSError as e:
+            self.map_note.setText(f"<span style='color:{WARN}'>Could not write the config: {e}. Open 3rd Strike "
+                                  "in Fightcade once, so FBNeo makes it.</span>")
+            return
+        self.map_note.setText(f"<span style='color:{OK}'>Done: {path}</span>")
+
+    def restore_map(self):
+        if self.fbneo_running():
+            self.map_note.setText(f"<span style='color:{WARN}'>Close 3rd Strike (FBNeo) first.</span>")
+            return
+        ok = fbneo.restore(self.cfg.get("fc_dir", fbneo.DEFAULT_DIR))
+        self.map_note.setText(f"<span style='color:{OK}'>Old mapping is back.</span>" if ok else
+                              "No backup yet: Auto map has not been used.")
 
     # ---------- keyboards ----------
     def start_assign(self, i):

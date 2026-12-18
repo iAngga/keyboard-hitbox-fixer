@@ -27,7 +27,10 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 - Mapped keys are hidden from other programs, so the emulator only sees the pad.
 - Tournament mode: one switch turns off every macro (combo and kara keys). The keys stay hidden from the game but send nothing. The layout table marks each macro.
 - Two players on one PC: P1 and P2 on their own keyboards, main keyboard untouched (Interception driver).
-- Default layout and setup text for 3rd Strike in Fightcade (sfiii3nr1).
+- Default layout for 3rd Strike, the same for P1 and P2: A S D + Space, J K L = LP MP HP, N M , = LK MK HK, Enter = Start, Backspace = Coin.
+- Auto map (`kbfix/fbneo.py`): writes the virtual pads into Fightcade's `emulator/fbneo/config/games/sfiii3nr1.ini`, so no F5 remapping. Backs up the old mapping once; Restore puts it back (for example P2 back to a real pad). FBNeo must be closed, because it saves its mapping on exit.
+- A player's keyboard that is unplugged and plugged back in drives that player again.
+- The virtual pad sends the left stick and the D-pad together.
 - Exe with its own icon, Desktop shortcut, single instance.
 - Key tester and a "most keys held at once" meter for checking rollover.
 
@@ -37,6 +40,7 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 - Rollover check: a wizard that asks for the hardest chords in the layout and reports which ones the keyboard drops, then suggests a layout change or a combo key.
 
 ## Facts and limits
+- FBNeo joystick input codes: `0x4000 | joystick << 8 | code`; 0x00-0x03 stick left/right/up/down, 0x04 RT, 0x05 LT, 0x80+n button n+1 (A B X Y LB RB Back Start). Checked against the user's own hand-made Xbox pad mapping in sfiii3nr1.ini.
 - CPS3 runs at about 59.6 Hz, so one frame is about 16.8 ms (`FRAME_MS`).
 - Software cannot recover keys the keyboard never reports (rollover limits or ghosting). The fix is a different layout or a combo key, not code.
 - Combo keys and kara keys are macros. Most tournaments and online lobbies do not allow them. Say so in the UI.

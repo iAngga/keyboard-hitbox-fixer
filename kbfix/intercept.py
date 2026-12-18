@@ -109,14 +109,29 @@ class MultiFixer(Fixer):
         with self.lock:
             self.devs = [None if d == dev else d for d in self.devs]
             self.devs[player] = dev
-            self.cfg["players"] = [{"dev": d, "hwid": self.hwids.get(d, "")} if d else None for d in self.devs]
+            saved = self._saved()
+            saved = [None if s and s.get("dev") == dev else s for s in saved]
+            saved[player] = {"dev": dev, "hwid": self.hwids.get(dev, "")}
+            self.cfg["players"] = saved
             self._release(player)
 
     def unassign(self, player):
         with self.lock:
             self.devs[player] = None
-            self.cfg["players"] = [{"dev": d, "hwid": self.hwids.get(d, "")} if d else None for d in self.devs]
+            saved = self._saved()
+            saved[player] = None
+            self.cfg["players"] = saved
             self._release(player)
+
+    def _plugged_in(self, dev):
+        """A keyboard we have not seen: a player's keyboard plugged back in takes its place again."""
+        self.hwids = self.ic.keyboards()
+        found = match_devices(self._saved(), self.hwids)
+        with self.lock:
+            for i, d in enumerate(found):
+                if self.devs[i] is None and d is not None and d not in self.devs:
+                    self.devs[i] = d
+        self.on_change()
 
     def _release(self, player):
         p = self.pads[player]
@@ -137,6 +152,8 @@ class MultiFixer(Fixer):
                 continue
             down = not k.state & KEY_UP
             vk = scan_to_vk(k.code, k.state)
+            if dev not in self.hwids:
+                self._plugged_in(dev)
             player = self.devs.index(dev) if dev in self.devs else None
             if self.assigning is not None and down:
                 if dev not in self.hwids:
