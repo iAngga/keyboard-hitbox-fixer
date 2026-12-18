@@ -18,6 +18,8 @@ BG, CARD, LINE, FG, DIM, ACCENT, OK, WARN = ("#0f1117", "#1e2230", "#2a3042", "#
                                              "#7c6cff", "#46c37b", "#ff5a60")
 QSS = f"""* {{ font-family: 'Segoe UI'; font-size: 10pt; color: {FG}; }}
 QMainWindow, QWidget#root, QScrollArea, QScrollArea > QWidget > QWidget {{ background: {BG}; }}
+QDialog, QMessageBox, QInputDialog {{ background: {CARD}; }}
+QListView, QLineEdit {{ background: {BG}; border: 1px solid {LINE}; }}
 QFrame#card {{ background: {CARD}; border: 1px solid {LINE}; border-radius: 10px; }}
 QFrame#card QLabel {{ background: transparent; }}
 QPushButton {{ background: {LINE}; border: none; border-radius: 7px; padding: 6px 12px; font-weight: 600; }}
