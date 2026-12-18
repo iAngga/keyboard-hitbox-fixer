@@ -14,7 +14,8 @@ from .visual import STYLES, HistoryView, Overlay, PlayerView
 from .core import BUTTONS, DEFAULT_LAYOUT, DIRS, combo, frame_of, is_macro, keys_for, poll_estimate
 from .keynames import name
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# a release build (PyInstaller) keeps data/ next to the exe
+ROOT = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CFG = os.path.join(ROOT, "data", "config.json")
 BG, CARD, LINE, FG, DIM, ACCENT, OK, WARN = ("#0f1117", "#1e2230", "#2a3042", "#e8eaf0", "#8a90a2",
                                              "#7c6cff", "#46c37b", "#ff5a60")

@@ -19,7 +19,8 @@ from .core import stalled
 
 LIMIT = 1.5             # seconds without a heartbeat
 NAME = "KeyboardHitboxFixer.Heartbeat.{}"
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# a release build (PyInstaller) keeps data/ next to the exe
+ROOT = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LOG = os.path.join(ROOT, "data", "logs", "watchdog.log")
 
 
@@ -47,7 +48,8 @@ class Heartbeat:
 def start_watchdog():
     """Start the watchdog process for this app. Returns the Popen, or None if it could not start."""
     try:
-        return subprocess.Popen([sys.executable, "-m", "kbfix.watchdog", str(os.getpid())], cwd=ROOT,
+        return subprocess.Popen(([sys.executable, "--watchdog"] if getattr(sys, "frozen", False)
+                                else [sys.executable, "-m", "kbfix.watchdog"]) + [str(os.getpid())], cwd=ROOT,
                                 creationflags=0x08000000)       # CREATE_NO_WINDOW
     except OSError:
         return None

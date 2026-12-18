@@ -14,6 +14,7 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 - **Windows layer** (`kbfix/winio.py`): a `Pad` per player, a timer thread (kara second press, 1 ms timer plus a short spin). F8 turns it on and off. Two input modes:
   - **One keyboard** (`HookFixer`): low-level hook, P1 only, no driver. Mapped keys are taken from every keyboard.
   - **Separate keyboards** (`intercept.MultiFixer`): the Interception driver tells keyboards apart. P1 and P2 each get a keyboard and a virtual pad; every other keyboard types as normal. Keyboards are saved by slot and hardware id (`core.match_devices`).
+- **Release**: `.github/workflows/release.yml` builds a PyInstaller folder on a `v*` tag and attaches a zip to GitHub Releases (with `interception.dll` from the official Interception release). When frozen, `ROOT` is the exe folder and the exe runs its own watchdog (`--watchdog pid`). Notes come from `CHANGELOG.md`.
 - **Launch**: `bin/KeyboardHitboxFixer.exe` (a renamed `pythonw` copy, built by `tools/build_exe.py`), Desktop and Start Menu shortcuts from `tools/make_shortcut.ps1`. One instance only.
 - **GUI** (`kbfix/gui.py`): layout table with press-to-remap, SOCD choice, key tester, rollover meter. Config in `data/config.json`.
 - **Input pipeline**, in order: hook → mapped key? → `Stick.key` → SOCD → buttons, combo keys, kara keys → pad.
@@ -72,13 +73,14 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 
 ## Change log
 Newest last. Add a line for every change (date, commit, what and why), so work can continue after the conversation is compacted.
-- 2026-12-18 `9f924a6` First version: hook, SOCD, combo and kara keys, virtual pad, window.
-- 2026-12-18 `d068105` CONTEXT.md and `is_macro`.
-- 2026-12-18 `1d4395f` Tournament mode: macros send nothing.
-- 2026-12-18 `87b0451` P1/P2 on separate keyboards (Interception), exe and Desktop shortcut, 3rd Strike defaults.
-- 2026-12-18 `a2590f6` Dialogs had light text on white: dark dialog background.
-- 2026-12-18 `f63e49f` Default layout from the user's FBNeo keys, Fightcade Auto map with backup/restore, keyboard replug.
-- 2026-12-18 `ab3beb1` Live view per player (hitbox or keyboard), 3P on `;` and 3K on `.`, controller names in Auto map.
-- 2026-12-18 `3eacab3` Chord check with one-click combo key (for keys the keyboard drops), custom combos, latency card.
-- 2026-12-18 `d6dc170` Panic key Ctrl+Alt+F8, watchdog process (ends the app if the input loop stalls 1.5 s).
-- 2026-12-18 (this commit) Input history per player and the always-on-top overlay. Change log started.
+- 2026-12-18 `cce9302` First version: hook, SOCD, combo and kara keys, virtual pad, window.
+- 2026-12-18 `3e48ccf` CONTEXT.md and `is_macro`.
+- 2026-12-18 `a3c6019` Tournament mode: macros send nothing.
+- 2026-12-18 `62447b9` P1/P2 on separate keyboards (Interception), exe and Desktop shortcut, 3rd Strike defaults.
+- 2026-12-18 `4e218c2` Dialogs had light text on white: dark dialog background.
+- 2026-12-18 `d88ea0b` Default layout from the user's FBNeo keys, Fightcade Auto map with backup/restore, keyboard replug.
+- 2026-12-18 `0981406` Live view per player (hitbox or keyboard), 3P on `;` and 3K on `.`, controller names in Auto map.
+- 2026-12-18 `abe63c3` Chord check with one-click combo key (for keys the keyboard drops), custom combos, latency card.
+- 2026-12-18 `f76b60a` Panic key Ctrl+Alt+F8, watchdog process (ends the app if the input loop stalls 1.5 s).
+- 2026-12-18 `e570009` Input history per player and the always-on-top overlay. Change log started.
+- 2026-12-18 (this commit) Public repo: README with screenshots and technical notes, CHANGELOG.md, GitHub Actions release build, frozen-exe paths and watchdog. Claude co-author lines removed from history at the user's request.

@@ -9,12 +9,14 @@ interception.dll (x64) in bin/.
 """
 import ctypes
 import os
+import sys
 
 from .core import is_panic, match_devices
 from .watchdog import Heartbeat, start_watchdog
 from .winio import LAYOUT_KEYS, PAUSE_KEY, Fixer, Pad, make_stick
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# a release build (PyInstaller) keeps data/ next to the exe
+ROOT = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DLL_PATHS = [os.path.join(ROOT, "bin", "interception.dll"), os.path.join(ROOT, "interception.dll")]
 KEYBOARDS = range(1, 11)        # Interception devices 1..10 are keyboards, 11..20 mice
 KEY_UP, KEY_E0, KEY_E1 = 0x1, 0x2, 0x4

@@ -3,9 +3,13 @@ import ctypes
 import os
 import sys
 
-ROOT = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT)
 os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
+if sys.argv[1:2] == ["--watchdog"]:          # release build: the exe is also its own watchdog
+    from kbfix.watchdog import watch
+    watch(int(sys.argv[2]))
+    sys.exit(0)
 sys.stdout = sys.stderr = open(os.path.join(ROOT, "data", "crash.log"), "a", encoding="utf-8")
 
 # One instance only: two would hook the keyboard twice and add extra virtual pads.
