@@ -64,6 +64,9 @@ keyboard ─► hook (one keyboard)        ─► Stick: SOCD, buttons,  ─► 
 - The overlay shows over windowed or borderless games, not exclusive fullscreen.
 
 ## Run from source
+Easiest: double-click **`run.bat`**. It checks Python, installs the packages if any are missing, checks that ViGEmBus is installed, then starts the app.
+
+By hand:
 Needs Python 3.11+ and ViGEmBus.
 
 ```powershell
