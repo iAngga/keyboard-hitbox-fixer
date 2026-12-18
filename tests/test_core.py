@@ -1,5 +1,5 @@
 import unittest
-from kbfix.core import FRAME_MS, Stick
+from kbfix.core import FRAME_MS, Stick, is_macro
 
 L, R, U, D, P, K, T, KARA = 1, 2, 3, 4, 5, 6, 7, 8
 LAYOUT = {L: "left", R: "right", U: "up", D: "down", P: "LP", K: "LK", T: "LP+LK",
@@ -42,6 +42,12 @@ class StickTests(unittest.TestCase):
         press(s, KARA, t=0); press(s, KARA, t=10)           # Windows auto-repeat
         self.assertEqual(s.output(FRAME_MS)[2], {"MK", "LP", "LK"})
         self.assertEqual(s.most, 1)
+
+    def test_is_macro(self):
+        self.assertFalse(is_macro("LP"))
+        self.assertFalse(is_macro("left"))
+        self.assertTrue(is_macro("LP+LK"))
+        self.assertTrue(is_macro(LAYOUT[KARA]))
 
 
 if __name__ == "__main__":

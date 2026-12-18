@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+Read `CONTEXT.md` first. It lists the features, the plan and the limits.
+
 Keyboard Hitbox Fixer turns a normal keyboard into a hitbox-style controller for 2D fighting games such as Street Fighter III: 3rd Strike, played in Fightcade / FBNeo. A low-level keyboard hook reads the mapped keys and hides them from other programs. The app then sends a virtual Xbox 360 pad through ViGEm (`vgamepad`).
 
 ## Commands

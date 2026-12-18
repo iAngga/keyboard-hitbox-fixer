@@ -25,6 +25,12 @@ def parse(action):
     return ("btn", frozenset(action.split("+")))
 
 
+def is_macro(action):
+    """True for combo keys and kara keys: one key, several buttons. Not allowed in most tournaments."""
+    a = parse(action)
+    return a[0] == "kara" or (a[0] == "btn" and len(a[1]) > 1)
+
+
 class Stick:
     def __init__(self, layout, socd_x="neutral", socd_y="up"):
         self.layout = {int(k): parse(v) for k, v in layout.items()}

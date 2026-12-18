@@ -1,0 +1,41 @@
+# Keyboard Hitbox Fixer: project context
+
+_Last updated 2026-12-18._
+
+## What this is
+A Windows app that turns a normal keyboard into a hitbox-style controller for 2D fighting games. The first target is Street Fighter III: 3rd Strike in Fightcade / FBNeo.
+
+A low-level keyboard hook reads the mapped keys and hides them from other programs. The app sends the result as a virtual Xbox 360 pad through ViGEm (`vgamepad`). In Fightcade, map the pad once: LP=X, MP=Y, HP=RB, LK=A, MK=B, HK=RT, Start, Coin=Back.
+
+It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure logic without Windows or Qt, a thin Windows layer, a PySide6 window.
+
+## How it is built
+- **Core** (`kbfix/core.py`): `Stick` takes key events with a time stamp and returns `(x, y, buttons)`. No Windows or Qt code.
+- **Windows layer** (`kbfix/winio.py`): hook thread (keys in), timer thread (kara second press, 1 ms timer plus a short spin), virtual pad out. F8 turns it on and off.
+- **GUI** (`kbfix/gui.py`): layout table with press-to-remap, SOCD choice, key tester, rollover meter. Config in `data/config.json`.
+- **Input pipeline**, in order: hook → mapped key? → `Stick.key` → SOCD → buttons, combo keys, kara keys → pad.
+
+## Features
+### Present
+- Hitbox layout on the keyboard (WASD-style directions, Space = up).
+- SOCD cleaning: left+right neutral or last-wins; up+down up-wins, neutral or last-wins.
+- Combo keys: one key presses several buttons (for example LP+LK throw). **Macro.**
+- Kara keys: press one button, then add others n frames later (for example MK then LP+LK = kara throw). **Macro.**
+- Mapped keys are hidden from other programs, so the emulator only sees the pad.
+- Key tester and a "most keys held at once" meter for checking rollover.
+
+### Planned (skeleton next steps)
+- Profiles per game (3rd Strike, other FBNeo games) with different frame rates.
+- Tournament mode: one switch that turns off every macro (combo and kara keys).
+- Input history overlay (frame by frame), like a training-mode display.
+- Rollover check: a wizard that asks for the hardest chords in the layout and reports which ones the keyboard drops, then suggests a layout change or a combo key.
+- Single instance and a Desktop shortcut, as in Melee Tuner.
+
+## Facts and limits
+- CPS3 runs at about 59.6 Hz, so one frame is about 16.8 ms (`FRAME_MS`).
+- Software cannot recover keys the keyboard never reports (rollover limits or ghosting). The fix is a different layout or a combo key, not code.
+- Combo keys and kara keys are macros. Most tournaments and online lobbies do not allow them. Say so in the UI.
+- Starting the fixer adds a virtual pad, which can shift XInput slots used by other apps (for example Melee Tuner).
+
+## Data (not in git)
+- `data/config.json`: layout and SOCD settings.
