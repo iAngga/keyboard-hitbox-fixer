@@ -376,10 +376,14 @@ class Main(QMainWindow):
             self.who.setCurrentIndex(0)
         self.mode_note.setText(
             "Each player has a keyboard of their own. Those keyboards only drive their controller; every other "
-            "keyboard types as normal. Click 'Choose keyboard…', then press any key on that keyboard."
+            "keyboard types as normal. Click 'Choose keyboard…', then press any key on that keyboard.\n"
+            "Safety: Ctrl+Alt+F8 lets go of every keyboard at once (click Turn on to take them again). A watchdog "
+            "ends the app if its input loop stops for 1.5 s, so the main keyboard can never stay stuck "
+            "(written to data/logs/watchdog.log)."
             if multi else
             "One keyboard drives P1. Mapped keys are taken from every keyboard while the fixer is on, so you "
-            "cannot type them (press F8 to type). For two keyboards, choose the separate-keyboards mode.")
+            "cannot type them (press F8 to type, or Ctrl+Alt+F8). For two keyboards, choose the separate-keyboards "
+            "mode.")
 
     # ---------- config ----------
     def save(self):
@@ -664,7 +668,9 @@ class Main(QMainWindow):
                 else:
                     self.kb_label[i].setText(f"<span style='color:{WARN}'>No keyboard chosen</span>")
         on = fx.enabled
-        self.status.setText("ON: keyboard → virtual controller" if on else "OFF: keys go to programs as normal")
+        self.status.setText("ON: keyboard → virtual controller" if on else
+                            "RELEASED (Ctrl+Alt+F8): every keyboard is free. Click Turn on."
+                            if getattr(fx, "released", False) else "OFF: keys go to programs as normal")
         self.status.setStyleSheet(f"font-size:12pt; font-weight:700; color:{OK if on else WARN};")
         self.toggle.setText("Turn off (F8)" if on else "Turn on (F8)")
         arrows = {(0, 0): "·", (-1, 0): "←", (1, 0): "→", (0, 1): "↑", (0, -1): "↓",

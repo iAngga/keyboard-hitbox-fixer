@@ -10,7 +10,8 @@ interception.dll (x64) in bin/.
 import ctypes
 import os
 
-from .core import match_devices
+from .core import is_panic, match_devices
+from .watchdog import Heartbeat, start_watchdog
 from .winio import LAYOUT_KEYS, PAUSE_KEY, Fixer, Pad, make_stick
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -97,6 +98,7 @@ class MultiFixer(Fixer):
         self.ic = Interception()                # raises if the driver or dll is missing
         self.hwids = self.ic.keyboards()
         self.devs = match_devices(self._saved(), self.hwids)
+        self.mods = set()                       # Ctrl/Alt held on any keyboard, for the panic key
         self.assigning = None                   # player index waiting for "press a key on your keyboard"
         self.last_assigned = None
 
@@ -142,8 +144,10 @@ class MultiFixer(Fixer):
     def _input_loop(self):
         ic = self.ic
         ic.capture(True)
-        held_pause = set()
+        held_pause, mods = set(), self.mods
+        beat = self.beat
         while self.running:
+            beat.tick()
             dev = ic.wait(50)
             if dev <= 0:
                 continue
@@ -162,8 +166,14 @@ class MultiFixer(Fixer):
                 self.last_assigned, self.assigning = (self.assigning, dev), None
                 self.on_change()
                 continue                        # the key that picked the keyboard is not typed
+            if vk in (0x11, 0x12, 0xA2, 0xA3, 0xA4, 0xA5):
+                (mods.add if down else mods.discard)(vk)
             if vk == PAUSE_KEY:
                 if down and dev not in held_pause:
+                    if is_panic(vk, mods):
+                        self.panic()
+                        ic.send_on(dev)
+                        continue
                     self.toggle()
                 (held_pause.add if down else held_pause.discard)(dev)
             if player is None or not self.enabled:
@@ -183,7 +193,17 @@ class MultiFixer(Fixer):
                 self.wake.set()
             self.on_change()                    # unmapped keys of a controller keyboard are dropped too
 
+    def capture(self, on):
+        self.mods.clear()               # Ctrl/Alt let go while released were never seen
+        self.ic.capture(on)
+
+    def start(self):
+        self.beat = Heartbeat()
+        self.watchdog = start_watchdog()
+        super().start()
+
     def stop(self):
+        self.beat.stop()                # tell the watchdog this is on purpose
         super().stop()
         if getattr(self, "_in", None):
             self._in.join(0.5)          # the loop waits at most 50 ms; never close the context under it

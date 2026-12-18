@@ -11,7 +11,7 @@ from collections import deque
 import time
 from ctypes import wintypes
 
-from .core import Stick
+from .core import Stick, is_panic
 
 u32 = ctypes.WinDLL("user32", use_last_error=True)
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -97,6 +97,7 @@ class Fixer:
         self.cfg = cfg
         self.on_change = on_change or (lambda: None)
         self.enabled = True
+        self.released = False           # panic key pressed: every keyboard is free until turned on again
         self.lock = threading.RLock()
         self.pads = [Pad(make_stick(cfg, LAYOUT_KEYS[i])) for i in range(self.players)]
         self.wake = threading.Event()
@@ -148,10 +149,27 @@ class Fixer:
         return True
 
     def toggle(self):
-        self.enabled = not self.enabled
+        if self.released:
+            self.released = False
+            self.capture(True)
+            self.enabled = True
+        else:
+            self.enabled = not self.enabled
         with self.lock:
             self.send(self.now())
         self.on_change()
+
+    def panic(self):
+        """Ctrl+Alt+F8: controllers to neutral and let go of every keyboard."""
+        self.enabled = False
+        self.released = True
+        self.capture(False)
+        with self.lock:
+            self.send(self.now())
+        self.on_change()
+
+    def capture(self, on):
+        """Take keyboards (True) or leave them all alone (False). The hook mode only needs `enabled`."""
 
     def _timer_loop(self):
         """Fires kara second presses on time (1 ms resolution)."""
@@ -207,7 +225,7 @@ class HookFixer(Fixer):
                 self.note(t, 0, k.vk, down, self.raw)
                 (self.raw.add if down else self.raw.discard)(k.vk)
                 if down and k.vk == PAUSE_KEY and k.vk not in self._rep:
-                    self.toggle()
+                    self.panic() if is_panic(k.vk, self._rep) else self.toggle()
                 (self._rep.add if down else self._rep.discard)(k.vk)
                 if self.enabled and self.stick.handles(k.vk):
                     with self.lock:

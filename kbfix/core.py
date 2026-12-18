@@ -118,6 +118,20 @@ def poll_estimate(gaps_ms):
     return round(1000 / interval)
 
 
+CTRL, ALT, F8 = {0x11, 0xA2, 0xA3}, {0x12, 0xA4, 0xA5}, 0x77
+
+
+def is_panic(vk, held):
+    """Ctrl+Alt+F8: the panic key. `held` = keys held down, from any keyboard."""
+    return vk == F8 and bool(CTRL & held) and bool(ALT & held)
+
+
+def stalled(now, beat, limit):
+    """Watchdog rule: the input loop missed its heartbeat for longer than `limit` seconds.
+    beat 0 = not started yet, beat < 0 = stopped on purpose."""
+    return beat > 0 and now - beat > limit
+
+
 def frame_of(t, t0):
     """CPS3 frame number of time t (ms), counted from t0."""
     return int((t - t0) // FRAME_MS)

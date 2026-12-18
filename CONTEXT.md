@@ -30,6 +30,8 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 - Default layout for 3rd Strike, the same for P1 and P2: A S D = left, down, right, Space = up; J K L = LP MP HP; ; = 3P (macro); N M , = LK MK HK; . = 3K (macro); Enter = Start; Backspace = Coin.
 - Live view (`kbfix/visual.py`) for P1 and P2, each shown as a hitbox or as the keyboard with its mapped keys.
 - Chord check: pick a chord (for example HP+LK+LP), hold it, and see which key the keyboard does not send. One click binds a free key as a combo key for that chord (macro). Custom combo keys of any buttons.
+- Panic key Ctrl+Alt+F8: controllers to neutral, every keyboard let go (Interception capture off) until Turn on.
+- Watchdog (`kbfix/watchdog.py`, separate-keyboards mode): a second process watches a shared-memory heartbeat from the input loop and ends the app after 1.5 s of silence, so the main keyboard never stays stuck. Logged in `data/logs/watchdog.log`.
 - Latency card: key-to-pad time inside the app (median, worst), keyboard report rate estimate (`core.poll_estimate`), last inputs with their CPS3 frame and frame gap.
 - Auto map lists the controllers by name, in FBNeo's order (`kbfix/padlist.py`, DirectInput).
 - Auto map (`kbfix/fbneo.py`): writes the virtual pads into Fightcade's `emulator/fbneo/config/games/sfiii3nr1.ini`, so no F5 remapping. Backs up the old mapping once; Restore puts it back (for example P2 back to a real pad). FBNeo must be closed, because it saves its mapping on exit.
@@ -44,7 +46,7 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 - **Profiles**: profile per game; hotkey to switch profile; share a layout as a file or code.
 - **App**: tray icon; start with Windows; run Auto map by itself before 3rd Strike starts.
 - **Devices**: rollover wizard; real controllers pass through the app (same SOCD, practice and view); SOCD per player.
-- **Safety**: panic key that releases every keyboard; watchdog that releases keyboards if the input loop stalls; diagnostic log.
+- **Safety**: diagnostic log.
 - **Fightcade**: show when 3rd Strike is running; warn when the controller order changed since the last Auto map; swap P1 and P2 keyboards.
 - Profiles per game also need the frame rate per game.
 
