@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGrid
 
 from . import fbneo, padlist
 from .visual import STYLES, PlayerView
-from .core import BUTTONS, DEFAULT_LAYOUT, DIRS, is_macro
+from .core import BUTTONS, DEFAULT_LAYOUT, DIRS, combo, frame_of, is_macro, keys_for, poll_estimate
 from .keynames import name
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,7 +33,8 @@ QHeaderView::section {{ background: {CARD}; color: {DIM}; border: none; padding:
 QLabel#h {{ color: {ACCENT}; font-weight: 700; font-size: 9pt; }}"""
 
 ACTIONS = list(DIRS) + list(BUTTONS) + ["LP+LK (throw)", "MP+MK", "HP+HK (taunt)", "LP+MP+HP (3P)",
-                                        "LK+MK+HK (3K)", "Kara: button, then button", "(remove)"]
+                                        "LK+MK+HK (3K)", "Custom combo…", "Kara: button, then button", "(remove)"]
+CHORDS = ["LP+LK+HP", "LP+LK", "LP+MP+HP", "LK+MK+HK", "MK+LP+LK", "HP+HK", "down+right+LP+LK", "down+right+HP+LK"]
 MODES = [("hook", "One keyboard (no driver)"), ("multi", "Separate keyboards: P1 + P2 (Interception driver)")]
 PLAYER_KEYS = ("layout", "p2_layout")
 DRIVER_HELP = ("Separate keyboards need the free Interception driver:\n"
@@ -189,6 +190,41 @@ class Main(QMainWindow):
         cl.addWidget(self.roll)
         b = QPushButton("Reset")
         b.clicked.connect(self.roll_reset)
+        cl.addWidget(b, 0, Qt.AlignLeft)
+        lay.addWidget(c)
+
+        c, cl = card("Chord check (keys that drop out)")
+        cl.addWidget(QLabel(
+            "If a move needs you to let go of some keys first, the keyboard itself is not sending one of them "
+            "(rollover or ghosting). No software can read a key the keyboard does not send. Pick the chord, hold "
+            "all its keys, and look which one is missing. The fix: one combo key that presses the whole chord "
+            "(macro, not allowed in most tournaments), or move that button to another key and check again."))
+        row = QHBoxLayout()
+        self.chord_who = QComboBox()
+        self.chord_who.addItems(["P1", "P2"])
+        row.addWidget(self.chord_who)
+        self.chord = QComboBox(editable=True)
+        self.chord.addItems(CHORDS)
+        row.addWidget(self.chord, 1)
+        b = QPushButton("Add a combo key for this chord…", objectName="primary")
+        b.clicked.connect(self.combo_for_chord)
+        row.addWidget(b)
+        cl.addLayout(row)
+        self.chord_note = QLabel()
+        self.chord_note.setTextFormat(Qt.RichText)
+        cl.addWidget(self.chord_note)
+        lay.addWidget(c)
+
+        c, cl = card("Latency and timing")
+        cl.addWidget(QLabel(
+            "Time inside this app, from the key event to the controller update. The keyboard's own USB delay comes "
+            "on top: a 125 Hz keyboard adds up to 8 ms (half a frame), a 1000 Hz one up to 1 ms. To measure the "
+            "report rate, mash two keys of a controller keyboard fast for a few seconds."))
+        self.lat_note = QLabel()
+        self.lat_note.setStyleSheet("font-family:Consolas; font-size:10pt;")
+        cl.addWidget(self.lat_note)
+        b = QPushButton("Reset")
+        b.clicked.connect(self.lat_reset)
         cl.addWidget(b, 0, Qt.AlignLeft)
         lay.addWidget(c)
 
@@ -382,6 +418,81 @@ class Main(QMainWindow):
         self.cfg[PLAYER_KEYS[1 - i]] = json.loads(json.dumps(self.layout()))
         self.save()
 
+    # ---------- chord check ----------
+    def chord_parts(self):
+        parts = [p.strip() for p in self.chord.currentText().split("+") if p.strip()]
+        ok = {b.upper(): b for b in BUTTONS} | {d.upper(): d for d in DIRS}
+        return [ok[p.upper()] for p in parts if p.upper() in ok]
+
+    def show_chord(self):
+        i = min(self.chord_who.currentIndex(), len(self.fx.pads) - 1)
+        stick = self.fx.pads[i].stick
+        parts = self.chord_parts()
+        if not parts:
+            self.chord_note.setText("Type a chord such as HP+LK+LP.")
+            return
+        with self.fx.lock:
+            held = set(stick.held)
+        lay = stick.raw_layout
+        cells, missing = [], []
+        for part in parts:
+            vks = keys_for(lay, [part])
+            if not vks:
+                cells.append(f"<span style='color:{WARN}'>{part}: no key</span>")
+                continue
+            on = any(v in held for v in vks)
+            keyname = "/".join(name(v) for v in vks)
+            cells.append(f"<span style='color:{OK if on else DIM}'>{part} ({keyname}) {'✓' if on else '·'}</span>")
+            if not on:
+                missing.append(f"{keyname} ({part})")
+        text = " &nbsp; ".join(cells)
+        if held and missing:
+            text += (f"<br><span style='color:{WARN}'>Holding all of them? Then the keyboard is not sending "
+                     f"{', '.join(missing)}.</span>")
+        elif held and not missing:
+            text += f"<br><span style='color:{OK}'>All keys of this chord arrive.</span>"
+        self.chord_note.setText(text)
+
+    def combo_for_chord(self):
+        buttons = [p for p in self.chord_parts() if p in BUTTONS]
+        text = combo("+".join(buttons)) if buttons else None
+        if not text:
+            self.chord_note.setText("A combo key needs buttons (LP, MP, HP, LK, MK, HK).")
+            return
+        key = PLAYER_KEYS[min(self.chord_who.currentIndex(), len(self.fx.pads) - 1)]
+        self.listen = (key, text)
+        self.status.setText(f"Press a free key for {text}…")
+
+    # ---------- latency ----------
+    def lat_reset(self):
+        self.fx.lat.clear()
+        self.fx.gaps.clear()
+        self.fx.events.clear()
+
+    def show_latency(self):
+        fx = self.fx
+        lat = list(fx.lat)
+        lines = []
+        if lat:
+            lat.sort()
+            lines.append(f"Key → controller: median {lat[len(lat) // 2]:.2f} ms, worst {lat[-1]:.2f} ms "
+                         f"({len(lat)} presses)")
+        else:
+            lines.append("Key → controller: press some mapped keys.")
+        hz = poll_estimate(list(fx.gaps))
+        lines.append(f"Keyboard report rate: about {hz} Hz" if hz else "Keyboard report rate: mash two keys to measure.")
+        evs = list(fx.events)[-8:]
+        if evs:
+            lines.append("Last inputs (CPS3 frame, gap from the one before):")
+            prev = None
+            for t, p, vk, down in evs:
+                f = frame_of(t, fx.t0)
+                gap = "" if prev is None else f"  +{f - prev}f"
+                who = f"P{p + 1}" if p is not None else "--"
+                lines.append(f"  {who}  f{f:<8} {name(vk):<10} {'down' if down else 'up  '}{gap}")
+                prev = f
+        self.lat_note.setText("\n".join(lines))
+
     # ---------- live view ----------
     def pad_source(self, i):
         fx = self.fx
@@ -486,6 +597,12 @@ class Main(QMainWindow):
         lay = self.layout()
         if choice == "(remove)":
             lay.pop(str(vk), None)
+        elif choice.startswith("Custom"):
+            text, ok = QInputDialog.getText(self, "Custom combo", "Buttons joined by +, for example HP+LK+LP\n"
+                                            f"({', '.join(BUTTONS)}). A combo key is a macro.")
+            if not ok or not combo(text):
+                return
+            lay[str(vk)] = combo(text)
         elif choice.startswith("Kara"):
             plain = list(BUTTONS[:6]) + ["LP+LK", "MP+MK", "HP+HK", "LP+MP+HP", "LK+MK+HK"]
             first, ok1 = QInputDialog.getItem(self, "Kara", "First press:", plain, 4, False)
@@ -512,13 +629,25 @@ class Main(QMainWindow):
         if self.listen:
             new = [k for k in fx.raw if k != 0x77]
             if new:
-                self.listen = None
+                what, self.listen = self.listen, None
                 vk = new[0]
-                self.layout().setdefault(str(vk), "LP")
-                self.save()
-                self.fill_table()
-                self.change(vk)
+                if isinstance(what, tuple):                     # combo key for a chord
+                    key, text = what
+                    self.cfg.setdefault(key, dict(self.cfg["layout"]))[str(vk)] = text
+                    self.save()
+                    self.fill_table()
+                    self.chord_note.setText(f"<span style='color:{OK}'>{name(vk)} now presses {text} "
+                                            "(combo key, macro).</span>")
+                else:
+                    self.layout().setdefault(str(vk), "LP")
+                    self.save()
+                    self.fill_table()
+                    self.change(vk)
             return
+        self.show_chord()
+        self._tick = getattr(self, "_tick", 0) + 1
+        if self._tick % 10 == 0:
+            self.show_latency()
         if self.multi():
             if getattr(fx, "last_assigned", None):
                 fx.last_assigned = None

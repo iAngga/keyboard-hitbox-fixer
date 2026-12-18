@@ -13,6 +13,10 @@ class FakeFixer:
         n = 2 if cfg.get("mode") == "multi" else 1
         self.pads = [Pad(make_stick(cfg, k)) for k in ("layout", "p2_layout")[:n]]
         self.enabled, self.raw, self.raw_most = True, set(), 0
+        import threading
+        from collections import deque
+        self.lock = threading.RLock()
+        self.t0, self.lat, self.gaps, self.events = 0, deque([0.1, 0.3]), deque(), deque([(20.0, 0, 0x4A, True)])
         self.devs, self.hwids, self.assigning, self.last_assigned = [None, None], {}, None, None
 
     def start(self): pass
@@ -39,6 +43,16 @@ class GuiSmoke(unittest.TestCase):
             w.start_assign(0)
             w.refresh()
             self.assertIn("Press any key", w.kb_label[0].text())
+            w.show_latency()
+            self.assertIn("median", w.lat_note.text())
+            w.chord.setCurrentText("HP+LK+LP")
+            w.fx.pads[0].stick.key(0x4C, True, 0)        # L = HP held, N and J missing
+            w.show_chord()
+            self.assertIn("not sending", w.chord_note.text())
+            w.combo_for_chord()
+            w.fx.raw.add(0x51)                             # Q
+            w.refresh()
+            self.assertEqual(w.cfg["layout"]["81"], "LP+HP+LK")
             w.set_tournament(True)
             self.assertTrue(os.path.exists(gui.CFG))
             w.close()

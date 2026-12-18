@@ -72,3 +72,25 @@ class MatchDevicesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HelperTests(unittest.TestCase):
+    def test_combo(self):
+        from kbfix.core import combo
+        self.assertEqual(combo("hp + lk+LP"), "LP+HP+LK")
+        self.assertIsNone(combo("LP+XX"))
+
+    def test_keys_for(self):
+        from kbfix.core import keys_for
+        self.assertEqual(sorted(keys_for({"1": "LP", "2": "HP", "3": "LK", "4": "LP+LK"}, ["LP", "HP", "LK"])),
+                         [1, 2, 3])
+
+    def test_poll_estimate(self):
+        from kbfix.core import poll_estimate
+        self.assertEqual(poll_estimate([0.0, 8.1, 16.0, 8.0, 24.2, 8.05, 0.1, 16.1, 8.0, 32.0]), 125)
+        self.assertEqual(poll_estimate([1.0, 2.0, 1.1, 3.0, 1.0, 0.0, 1.05, 2.0, 1.0]), 1000)
+        self.assertIsNone(poll_estimate([8.0]))
+
+    def test_frame_of(self):
+        from kbfix.core import FRAME_MS, frame_of
+        self.assertEqual(frame_of(100 + 2.5 * FRAME_MS, 100), 2)

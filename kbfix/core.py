@@ -87,6 +87,42 @@ class Stick:
         return min(due) if due else None
 
 
+def combo(text):
+    """"hp + lk+LP" -> "LP+HP+LK" (fixed order), or None if a part is not a button."""
+    parts = {p.strip().upper() for p in text.split("+") if p.strip()}
+    if not parts or not parts <= set(BUTTONS):
+        return None
+    return "+".join(b for b in BUTTONS if b in parts)
+
+
+def keys_for(layout, buttons):
+    """Keys (vk) that press exactly one of `buttons` each: the keys a player holds for that chord."""
+    want = set(buttons)
+    return [int(vk) for vk, a in layout.items()
+            if isinstance(a, str) and a in want]
+
+
+def poll_estimate(gaps_ms):
+    """Keyboard report rate (Hz) from gaps between key changes while mashing, or None.
+
+    Two changes in one USB report arrive together (gap ~0); separate reports are at least one
+    poll apart. The smallest real gap is about one poll interval.
+    """
+    real = sorted(g for g in gaps_ms if g > 0.4)
+    if len(real) < 8:
+        return None
+    interval = real[len(real) // 20]          # near the smallest, but not one odd sample
+    for hz, ms in ((1000, 1.0), (500, 2.0), (250, 4.0), (125, 8.0)):
+        if interval <= ms * 1.4:
+            return hz
+    return round(1000 / interval)
+
+
+def frame_of(t, t0):
+    """CPS3 frame number of time t (ms), counted from t0."""
+    return int((t - t0) // FRAME_MS)
+
+
 def match_devices(saved, hwids):
     """Find each player's keyboard again after a restart.
 

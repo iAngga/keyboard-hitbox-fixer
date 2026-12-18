@@ -7,6 +7,7 @@ Two ways to read keys:
 """
 import ctypes
 import threading
+from collections import deque
 import time
 from ctypes import wintypes
 
@@ -102,6 +103,12 @@ class Fixer:
         self.running = False
         self.raw = set()            # every key the keyboards report as held, mapped or not
         self.raw_most = 0
+        # latency and timing, read by the window (deque appends are cheap and thread safe)
+        self.t0 = self.now()
+        self.lat = deque(maxlen=500)        # ms from key event to pad update (this app's own time)
+        self.gaps = deque(maxlen=400)       # ms between key changes, for the polling estimate
+        self.events = deque(maxlen=40)      # (t, player, vk, down) of real key changes
+        self._last_ev = None
 
     # P1 shortcuts, used by the window
     @property
@@ -129,6 +136,16 @@ class Fixer:
             changed |= p.send(t, self.enabled)
         if changed:
             self.on_change()
+
+    def note(self, t, player, vk, down, raw):
+        """Call before updating `raw`. Ignores Windows auto-repeat (a down for a key already held)."""
+        if down and vk in raw:
+            return False
+        if self._last_ev is not None:
+            self.gaps.append(t - self._last_ev)
+        self._last_ev = t
+        self.events.append((t, player, vk, down))
+        return True
 
     def toggle(self):
         self.enabled = not self.enabled
@@ -187,6 +204,7 @@ class HookFixer(Fixer):
             if not k.flags & LLKHF_INJECTED:
                 down = wp in (0x100, 0x104)
                 t = self.now()
+                self.note(t, 0, k.vk, down, self.raw)
                 (self.raw.add if down else self.raw.discard)(k.vk)
                 if down and k.vk == PAUSE_KEY and k.vk not in self._rep:
                     self.toggle()
@@ -195,6 +213,7 @@ class HookFixer(Fixer):
                     with self.lock:
                         self.stick.key(k.vk, down, t)
                         self.send(t)
+                    self.lat.append(self.now() - t)
                     self.wake.set()
                     return 1                    # the game must not also see the raw key
                 self.on_change()

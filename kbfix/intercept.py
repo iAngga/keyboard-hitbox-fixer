@@ -172,12 +172,14 @@ class MultiFixer(Fixer):
             if k.code in (0x2A, 0x36) and k.state & KEY_E0:
                 continue                        # fake shift some keyboards add around arrows
             t = self.now()
+            self.note(t, player, vk, down, self.raw)
             (self.raw.add if down else self.raw.discard)(vk)
             stick = self.pads[player].stick
             if stick.handles(vk):
                 with self.lock:
                     stick.key(vk, down, t)
                     self.send(t)
+                self.lat.append(self.now() - t)
                 self.wake.set()
             self.on_change()                    # unmapped keys of a controller keyboard are dropped too
 
