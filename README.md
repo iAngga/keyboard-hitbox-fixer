@@ -92,3 +92,6 @@ git push origin v0.1.1
 | `kbfix/watchdog.py` | watchdog process |
 | `tests/` | unit tests |
 | `.github/workflows/release.yml` | release build |
+
+## License
+MIT, see [LICENSE](LICENSE). The release zip also contains `interception.dll` from [Interception](https://github.com/oblitum/Interception), which has its own license (LGPL 3.0 for non-commercial use, included as `bin/interception-LGPL-3.0.txt`). ViGEmBus is installed separately.

@@ -56,6 +56,11 @@ class GuiSmoke(unittest.TestCase):
             w.fx.raw.add(0x51)                             # Q
             w.refresh()
             self.assertEqual(w.cfg["layout"]["81"], "LP+HP+LK")
+            w.set_view(1, 1)                               # P2's own view changes, not P1's history
+            self.assertEqual(w.views[1].style, "Keyboard")
+            w.set_view(1, 0)
+            self.assertEqual(w.views[1].style, "Hitbox")
+            self.assertEqual(w.views[0].style, "Keyboard")
             w.ov_check.setChecked(True)
             self.assertTrue(w.overlay.isVisible())
             w.set_mode(0)                                  # rebuilds the overlay for one player

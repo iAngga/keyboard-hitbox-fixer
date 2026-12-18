@@ -162,7 +162,7 @@ class Main(QMainWindow):
 
         c, cl = card("Live")
         views = QHBoxLayout()
-        self.views = []
+        self.views, self.histories = [], []      # one PlayerView and one HistoryView per player
         for i in range(2):
             col = QVBoxLayout()
             pv = PlayerView(f"P{i + 1}", lambda i=i: self.pad_source(i),
@@ -176,7 +176,8 @@ class Main(QMainWindow):
             hv = HistoryView(lambda i=i: self.pad_source(i))
             col.addWidget(hv)
             views.addLayout(col)
-            self.views += [pv, hv]
+            self.views.append(pv)
+            self.histories.append(hv)
         cl.addLayout(views)
         row = QHBoxLayout()
         self.ov_check = QCheckBox("Overlay on top of the game (drag it to move)")
@@ -728,7 +729,7 @@ class Main(QMainWindow):
             lines.append(f"P{i + 1}  Stick {arrows[(x, y)]}    Buttons: "
                          f"{' '.join(b for b in BUTTONS if b in btn) or '-'}")
         self.live.setText("\n".join(lines))
-        for pv in self.views:
+        for pv in self.views + self.histories:
             pv.update()
         if self.overlay and self.overlay.isVisible():
             self.overlay.tick()

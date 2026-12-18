@@ -83,4 +83,5 @@ Newest last. Add a line for every change (date, commit, what and why), so work c
 - 2026-12-18 `abe63c3` Chord check with one-click combo key (for keys the keyboard drops), custom combos, latency card.
 - 2026-12-18 `f76b60a` Panic key Ctrl+Alt+F8, watchdog process (ends the app if the input loop stalls 1.5 s).
 - 2026-12-18 `e570009` Input history per player and the always-on-top overlay. Change log started.
-- 2026-12-18 (this commit) Public repo: README with screenshots and technical notes, CHANGELOG.md, GitHub Actions release build, frozen-exe paths and watchdog. Claude co-author lines removed from history at the user's request.
+- 2026-12-18 `690cd78` Public repo: README with screenshots and technical notes, CHANGELOG.md, GitHub Actions release build, frozen-exe paths and watchdog. Claude co-author lines removed from history at the user's request.
+- 2026-12-18 (this commit) MIT license (LICENSE in the release zip). Fix: "Show P2 as ..." changed P1's history instead of the P2 view (views and histories were one list).
