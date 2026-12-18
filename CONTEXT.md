@@ -32,6 +32,8 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 - Chord check: pick a chord (for example HP+LK+LP), hold it, and see which key the keyboard does not send. One click binds a free key as a combo key for that chord (macro). Custom combo keys of any buttons.
 - Panic key Ctrl+Alt+F8: controllers to neutral, every keyboard let go (Interception capture off) until Turn on.
 - Watchdog (`kbfix/watchdog.py`, separate-keyboards mode): a second process watches a shared-memory heartbeat from the input loop and ends the app after 1.5 s of silence, so the main keyboard never stays stuck. Logged in `data/logs/watchdog.log`.
+- Input history per player (`core.history_rows`, `visual.HistoryView`): frames held, direction, buttons, newest on top.
+- Overlay (`visual.Overlay`): frameless always-on-top window with each player's hitbox and history; drag to move, opacity choice, position saved. Not shown over exclusive fullscreen.
 - Latency card: key-to-pad time inside the app (median, worst), keyboard report rate estimate (`core.poll_estimate`), last inputs with their CPS3 frame and frame gap.
 - Auto map lists the controllers by name, in FBNeo's order (`kbfix/padlist.py`, DirectInput).
 - Auto map (`kbfix/fbneo.py`): writes the virtual pads into Fightcade's `emulator/fbneo/config/games/sfiii3nr1.ini`, so no F5 remapping. Backs up the old mapping once; Restore puts it back (for example P2 back to a real pad). FBNeo must be closed, because it saves its mapping on exit.
@@ -41,7 +43,7 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 - Key tester and a "most keys held at once" meter for checking rollover.
 
 ### Planned (picked by the user, 2026-12-18)
-- **Display**: input history per frame; always-on-top overlay over Fightcade; local page for OBS.
+- **Display**: local page for OBS.
 - **Practice**: motion trainer (DP, half circle, 360) for keyboards and real controllers; kara throw timing test without the macro.
 - **Profiles**: profile per game; hotkey to switch profile; share a layout as a file or code.
 - **App**: tray icon; start with Windows; run Auto map by itself before 3rd Strike starts.
@@ -60,3 +62,23 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 ## Data (not in git)
 - `bin/`: built exe and `interception.dll`.
 - `data/config.json`: layout and SOCD settings.
+
+## User's setup and decisions
+- Keyboards: one main keyboard for typing, two more keyboards as P1 and P2 controllers (Interception driver installed 2026-12-18, `bin/interception.dll` x64).
+- Keyboards are membrane type: keys next to each other on the same matrix line cannot be pressed together (for example HP+LK+LP). This is hardware: use combo keys or another layout, not code.
+- Fightcade is in `C:\Users\13\Documents\Fightcade`; 3rd Strike config `emulator\fbneo\config\games\sfiii3nr1.ini`. The user's hand-made P2 mapping used an Xbox-style pad on controller 1.
+- Default view: P1 as keyboard, P2 as hitbox.
+- The user picked the whole feature list under "Planned"; build it in parts.
+
+## Change log
+Newest last. Add a line for every change (date, commit, what and why), so work can continue after the conversation is compacted.
+- 2026-12-18 `9f924a6` First version: hook, SOCD, combo and kara keys, virtual pad, window.
+- 2026-12-18 `d068105` CONTEXT.md and `is_macro`.
+- 2026-12-18 `1d4395f` Tournament mode: macros send nothing.
+- 2026-12-18 `87b0451` P1/P2 on separate keyboards (Interception), exe and Desktop shortcut, 3rd Strike defaults.
+- 2026-12-18 `a2590f6` Dialogs had light text on white: dark dialog background.
+- 2026-12-18 `f63e49f` Default layout from the user's FBNeo keys, Fightcade Auto map with backup/restore, keyboard replug.
+- 2026-12-18 `ab3beb1` Live view per player (hitbox or keyboard), 3P on `;` and 3K on `.`, controller names in Auto map.
+- 2026-12-18 `3eacab3` Chord check with one-click combo key (for keys the keyboard drops), custom combos, latency card.
+- 2026-12-18 `d6dc170` Panic key Ctrl+Alt+F8, watchdog process (ends the app if the input loop stalls 1.5 s).
+- 2026-12-18 (this commit) Input history per player and the always-on-top overlay. Change log started.

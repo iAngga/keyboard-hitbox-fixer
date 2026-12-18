@@ -94,3 +94,13 @@ class HelperTests(unittest.TestCase):
     def test_frame_of(self):
         from kbfix.core import FRAME_MS, frame_of
         self.assertEqual(frame_of(100 + 2.5 * FRAME_MS, 100), 2)
+
+
+class HistoryTests(unittest.TestCase):
+    def test_rows(self):
+        from kbfix.core import history_rows
+        ch = [(0.0, (0, -1, frozenset())), (2 * FRAME_MS, (1, -1, frozenset())),
+              (3 * FRAME_MS, (1, 0, frozenset({"LP"})))]
+        rows = history_rows(ch, 10 * FRAME_MS)
+        self.assertEqual(rows, [("→", "LP", 7), ("↘", "", 1), ("↓", "", 2)])
+        self.assertEqual(len(history_rows(ch * 10, 0, limit=4)), 4)

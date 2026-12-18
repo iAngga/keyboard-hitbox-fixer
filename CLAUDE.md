@@ -11,6 +11,7 @@ Keyboard Hitbox Fixer turns a normal keyboard into a hitbox-style controller for
 
 ## Rules
 - Talk to the user in Indonesian. Code, UI and commit messages are in English. Commit every change.
+- **Keep `CONTEXT.md` current in the same commit**: move finished items from Planned to Present, and add a line to its Change log (date, commit, what and why). It is the reference after the conversation is compacted.
 - `kbfix/core.py` holds no Windows or Qt code, so all input logic can be unit tested.
 - The hook callback (`winio.HookFixer._hook`) and the Interception loop (`intercept.MultiFixer._input_loop`) must stay fast. The main keyboard waits for the Interception loop. Windows drops a low-level hook that runs too long.
 - Software cannot recover keys the keyboard does not report (rollover or ghosting). Fix those with layout changes and combo keys, never with promises.
@@ -23,4 +24,7 @@ Keyboard Hitbox Fixer turns a normal keyboard into a hitbox-style controller for
 - `kbfix/intercept.py`: `MultiFixer`, P1 and P2 on their own keyboards through the Interception driver (`bin/interception.dll`).
 - `tools/build_exe.py`, `tools/make_shortcut.ps1`: `bin/KeyboardHitboxFixer.exe` and shortcuts.
 - `kbfix/gui.py`: window and config (`data/config.json`).
+- `kbfix/visual.py`: live hitbox/keyboard view, input history, overlay.
+- `kbfix/fbneo.py`, `kbfix/padlist.py`: Fightcade Auto map and controller names.
+- `kbfix/watchdog.py`: watchdog process for the separate-keyboards mode.
 - `kbfix/keynames.py`: names for virtual-key codes.

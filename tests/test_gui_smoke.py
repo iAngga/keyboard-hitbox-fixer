@@ -19,6 +19,9 @@ class FakeFixer:
         self.t0, self.lat, self.gaps, self.events = 0, deque([0.1, 0.3]), deque(), deque([(20.0, 0, 0x4A, True)])
         self.devs, self.hwids, self.assigning, self.last_assigned = [None, None], {}, None, None
 
+    @staticmethod
+    def now(): return 100.0
+
     def start(self): pass
     def stop(self): pass
     def reconfigure(self, cfg): self.cfg = cfg
@@ -53,6 +56,10 @@ class GuiSmoke(unittest.TestCase):
             w.fx.raw.add(0x51)                             # Q
             w.refresh()
             self.assertEqual(w.cfg["layout"]["81"], "LP+HP+LK")
+            w.ov_check.setChecked(True)
+            self.assertTrue(w.overlay.isVisible())
+            w.set_mode(0)                                  # rebuilds the overlay for one player
+            w.refresh()
             w.set_tournament(True)
             self.assertTrue(os.path.exists(gui.CFG))
             w.close()

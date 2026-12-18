@@ -132,6 +132,27 @@ def stalled(now, beat, limit):
     return beat > 0 and now - beat > limit
 
 
+ARROWS = {(0, 0): "·", (-1, 0): "←", (1, 0): "→", (0, 1): "↑", (0, -1): "↓",
+          (-1, 1): "↖", (1, 1): "↗", (-1, -1): "↙", (1, -1): "↘"}
+
+
+def history_rows(changes, now, limit=16):
+    """Input history like a training mode, newest first.
+
+    changes: [(t, (x, y, buttons))] in time order, one per change of what the game gets.
+    Returns [(arrow, "LP MK", frames held)], frames counted at the CPS3 rate (at least 1).
+    """
+    rows = []
+    for i in range(len(changes) - 1, -1, -1):
+        t, (x, y, btn) = changes[i]
+        end = changes[i + 1][0] if i + 1 < len(changes) else now
+        frames = max(1, round((end - t) / FRAME_MS))
+        rows.append((ARROWS[(x, y)], " ".join(b for b in BUTTONS if b in btn), frames))
+        if len(rows) >= limit:
+            break
+    return rows
+
+
 def frame_of(t, t0):
     """CPS3 frame number of time t (ms), counted from t0."""
     return int((t - t0) // FRAME_MS)

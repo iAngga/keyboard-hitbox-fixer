@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGrid
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from . import fbneo, padlist
-from .visual import STYLES, PlayerView
+from .visual import STYLES, HistoryView, Overlay, PlayerView
 from .core import BUTTONS, DEFAULT_LAYOUT, DIRS, combo, frame_of, is_macro, keys_for, poll_estimate
 from .keynames import name
 
@@ -172,9 +172,26 @@ class Main(QMainWindow):
             cb.setCurrentIndex(STYLES.index(pv.style))
             cb.currentIndexChanged.connect(lambda j, i=i: self.set_view(i, j))
             col.addWidget(cb)
+            hv = HistoryView(lambda i=i: self.pad_source(i))
+            col.addWidget(hv)
             views.addLayout(col)
-            self.views.append(pv)
+            self.views += [pv, hv]
         cl.addLayout(views)
+        row = QHBoxLayout()
+        self.ov_check = QCheckBox("Overlay on top of the game (drag it to move)")
+        self.ov_check.toggled.connect(self.show_overlay)
+        row.addWidget(self.ov_check)
+        row.addWidget(QLabel("Opacity"))
+        self.ov_opacity = QComboBox()
+        self.ov_opacity.addItems(["100%", "85%", "70%", "50%"])
+        self.ov_opacity.setCurrentText(self.cfg.get("overlay_opacity", "85%"))
+        self.ov_opacity.currentTextChanged.connect(self.overlay_opacity)
+        row.addWidget(self.ov_opacity)
+        row.addStretch()
+        cl.addLayout(row)
+        cl.addWidget(QLabel("History: frames held (CPS3 frames), direction, buttons; newest on top. The overlay "
+                            "shows over windowed or borderless Fightcade, not exclusive fullscreen."))
+        self.overlay = None
         self.live = QLabel()
         self.live.setStyleSheet("font-family:Consolas; font-size:12pt;")
         cl.addWidget(self.live)
@@ -338,6 +355,8 @@ class Main(QMainWindow):
         self.timer = QTimer(self, timeout=self.refresh, interval=50)
         self.start_fixer()
         self.timer.start()
+        if self.cfg.get("overlay"):
+            self.ov_check.setChecked(True)
 
     # ---------- fixer ----------
     def start_fixer(self):
@@ -360,6 +379,11 @@ class Main(QMainWindow):
                 self.mode.blockSignals(False)
                 self.fx = HookFixer(self.cfg, self.bridge.changed.emit)
         self.fx.start()
+        if getattr(self, "overlay", None):               # player count may have changed with the mode
+            self.overlay.close()
+            self.overlay = None
+            if self.ov_check.isChecked():
+                self.show_overlay(True)
         self.show_mode()
         self.fill_table()
         self.refresh()
@@ -503,6 +527,28 @@ class Main(QMainWindow):
         if fx is None or i >= len(fx.pads):
             return None, None
         return fx.pads[i], fx
+
+    def show_overlay(self, on):
+        self.cfg["overlay"] = on
+        if on and self.overlay is None:
+            self.overlay = Overlay(self.pad_source, players=len(self.fx.pads), on_moved=self.overlay_moved)
+            pos = self.cfg.get("overlay_pos")
+            if pos:
+                self.overlay.move(*pos)
+            self.overlay_opacity(self.ov_opacity.currentText())
+        if self.overlay:
+            self.overlay.setVisible(on)
+        self.save()
+
+    def overlay_moved(self, pos):
+        self.cfg["overlay_pos"] = [pos.x(), pos.y()]
+        self.save()
+
+    def overlay_opacity(self, text):
+        self.cfg["overlay_opacity"] = text
+        if self.overlay:
+            self.overlay.setWindowOpacity(int(text.rstrip("%")) / 100)
+        self.save()
 
     def set_view(self, i, j):
         styles = list(self.cfg.get("view_styles", ["Keyboard", "Hitbox"]))
@@ -683,12 +729,16 @@ class Main(QMainWindow):
         self.live.setText("\n".join(lines))
         for pv in self.views:
             pv.update()
+        if self.overlay and self.overlay.isVisible():
+            self.overlay.tick()
         held = sorted(fx.raw)
         fx.raw_most = max(fx.raw_most, len(held))
         self.roll.setText(f"Held now ({len(held)}): {', '.join(name(k) for k in held) or '-'}\n"
                           f"Most at once: {fx.raw_most}")
 
     def closeEvent(self, e):
+        if self.overlay:
+            self.overlay.close()
         if self.fx:
             self.fx.stop()
         super().closeEvent(e)

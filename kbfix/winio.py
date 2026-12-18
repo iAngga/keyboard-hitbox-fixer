@@ -51,6 +51,7 @@ class Pad:
         self.stick = stick
         self.out = (0, 0, frozenset())
         self.vg = None
+        self.history = deque(maxlen=64)     # (t, out) of every change the game gets
 
     def open(self):
         import vgamepad as vg
@@ -62,6 +63,7 @@ class Pad:
         if out == self.out:
             return False
         self.out = out
+        self.history.append((t, out))
         if self.vg:
             import vgamepad as vg
             B = vg.XUSB_BUTTON
