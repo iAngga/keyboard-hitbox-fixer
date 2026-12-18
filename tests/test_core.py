@@ -1,0 +1,48 @@
+import unittest
+from kbfix.core import FRAME_MS, Stick
+
+L, R, U, D, P, K, T, KARA = 1, 2, 3, 4, 5, 6, 7, 8
+LAYOUT = {L: "left", R: "right", U: "up", D: "down", P: "LP", K: "LK", T: "LP+LK",
+          KARA: {"kara": ["MK", "LP+LK"], "frames": 1}}
+
+
+def press(s, *keys, t=0):
+    for k in keys:
+        s.key(k, True, t)
+
+
+class StickTests(unittest.TestCase):
+    def test_socd(self):
+        s = Stick(LAYOUT)
+        press(s, L, t=0); press(s, R, t=5); press(s, D, U, t=6)
+        self.assertEqual(s.output(10)[:2], (0, 1))          # neutral x, up wins
+        s = Stick(LAYOUT, "last", "neutral")
+        press(s, L, t=0); press(s, R, t=5); press(s, D, U, t=6)
+        self.assertEqual(s.output(10)[:2], (1, 0))
+        s.key(R, False, 11)
+        self.assertEqual(s.output(12)[0], -1)                # back to the held one
+
+    def test_combo_key(self):
+        s = Stick(LAYOUT)
+        press(s, T)
+        self.assertEqual(s.output(0)[2], {"LP", "LK"})
+
+    def test_kara_timing(self):
+        s = Stick(LAYOUT)
+        press(s, KARA, t=100)
+        self.assertEqual(s.output(100)[2], {"MK"})
+        self.assertAlmostEqual(s.next_due(100), 100 + FRAME_MS)
+        self.assertEqual(s.output(100 + FRAME_MS)[2], {"MK", "LP", "LK"})
+        self.assertIsNone(s.next_due(100 + FRAME_MS))
+        s.key(KARA, False, 140)
+        self.assertEqual(s.output(141)[2], frozenset())
+
+    def test_key_repeat_keeps_first_time(self):
+        s = Stick(LAYOUT)
+        press(s, KARA, t=0); press(s, KARA, t=10)           # Windows auto-repeat
+        self.assertEqual(s.output(FRAME_MS)[2], {"MK", "LP", "LK"})
+        self.assertEqual(s.most, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

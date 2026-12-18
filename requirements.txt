@@ -1,0 +1,2 @@
+vgamepad
+PySide6-Essentials
