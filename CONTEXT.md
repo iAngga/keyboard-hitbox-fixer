@@ -91,4 +91,5 @@ Newest last. Add a line for every change (date, commit, what and why), so work c
 - 2026-12-18 `a177edb` MIT license (LICENSE in the release zip). Fix: "Show P2 as ..." changed P1's history instead of the P2 view (views and histories were one list).
 - 2026-12-18 `378866a` `run.bat`: installs missing packages, checks ViGEmBus, starts the app. Release build skips the vgamepad ViGEmBus installer (it hung CI).
 - 2026-12-21 `fd4077e` Street Fighter V support: game choice with SFV layout and setup text, controller slot per pad, warning for a player without a keyboard. Why: in SFV the pads seemed undetected; the user's config had no keyboard for P1.
-- 2026-12-21 (this commit) DualShock 4 controller type. Why: SFV did not see the virtual Xbox 360 pads (joy.cpl and other games did); SFV reads DS4 natively.
+- 2026-12-21 `ea2059b` DualShock 4 controller type. Why: SFV did not see the virtual Xbox 360 pads (joy.cpl and other games did); SFV reads DS4 natively.
+- 2026-12-21 (this commit) Fix: each fixer restart left its watchdog process running (the new heartbeat overwrote the stop mark); stop() now ends it. Found: ScpToolkit (SCP DSx Service) takes over Sony devices, so virtual DS4 pads show as Scp Xbox pads.

@@ -206,6 +206,9 @@ class MultiFixer(Fixer):
 
     def stop(self):
         self.beat.stop()                # tell the watchdog this is on purpose
+        if getattr(self, "watchdog", None):   # a restart (mode or controller type) makes a new one
+            self.watchdog.terminate()
+            self.watchdog = None
         super().stop()
         if getattr(self, "_in", None):
             self._in.join(0.5)          # the loop waits at most 50 ms; never close the context under it
