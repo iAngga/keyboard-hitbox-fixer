@@ -43,6 +43,7 @@ It follows the same pattern as Melee Tuner (`../melee-controller-fixxer`): pure 
 - Exe with its own icon, Desktop shortcut, single instance.
 - Key tester and a "most keys held at once" meter for checking rollover.
 - Game choice (`core.GAMES`): 3rd Strike (Fightcade) or Street Fighter V, each with its own default layout and setup text. SFV: `;` = MP+MK (V-Skill), `.` = HP+HK (V-Trigger), both macros; SFV's default Xbox buttons equal the app's.
+- Controller type per app (`pad_type`): Xbox 360 or DualShock 4 (`vgamepad.VDS4Gamepad`; Square=LP, Triangle=MP, R1=HP, Cross=LK, Circle=MK, R2=HK, Options=Start, Share=Coin). Changing it remakes the pads.
 - Live card shows each pad's controller slot (`Pad.slot`, ViGEm user index) and warns when a player has no keyboard in the separate-keyboards mode or the app is off.
 
 ### Planned (picked by the user, 2026-12-18)
@@ -89,4 +90,5 @@ Newest last. Add a line for every change (date, commit, what and why), so work c
 - 2026-12-18 `690cd78` Public repo: README with screenshots and technical notes, CHANGELOG.md, GitHub Actions release build, frozen-exe paths and watchdog. Claude co-author lines removed from history at the user's request.
 - 2026-12-18 `a177edb` MIT license (LICENSE in the release zip). Fix: "Show P2 as ..." changed P1's history instead of the P2 view (views and histories were one list).
 - 2026-12-18 `378866a` `run.bat`: installs missing packages, checks ViGEmBus, starts the app. Release build skips the vgamepad ViGEmBus installer (it hung CI).
-- 2026-12-21 (this commit) Street Fighter V support: game choice with SFV layout and setup text, controller slot per pad, warning for a player without a keyboard. Why: in SFV the pads seemed undetected; the user's config had no keyboard for P1.
+- 2026-12-21 `fd4077e` Street Fighter V support: game choice with SFV layout and setup text, controller slot per pad, warning for a player without a keyboard. Why: in SFV the pads seemed undetected; the user's config had no keyboard for P1.
+- 2026-12-21 (this commit) DualShock 4 controller type. Why: SFV did not see the virtual Xbox 360 pads (joy.cpl and other games did); SFV reads DS4 natively.

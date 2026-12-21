@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Controller type: Xbox 360 or DualShock 4. Use DualShock 4 for games that miss the Xbox pad, such as Street Fighter V on some PCs.
 - Street Fighter V: pick the game in Game setup; SFV layout with V-Skill (`;`, MP+MK) and V-Trigger (`.`, HP+HK) combo keys (macros) and setup notes.
 - Live card shows which controller slot each player's pad has, and warns when a player has no keyboard or the app is off.
 

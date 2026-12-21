@@ -37,6 +37,10 @@ PAUSE_KEY = 0x77            # F8 turns the fixer on and off
 XBOX = {"LP": "X", "MP": "Y", "HP": "RIGHT_SHOULDER", "LK": "A", "MK": "B", "HK": "RT",
         "START": "START", "COIN": "BACK"}
 LAYOUT_KEYS = ("layout", "p2_layout")      # config key of each player's layout
+# Same buttons on a DualShock 4 (games that read PlayStation pads natively, for example Street Fighter V)
+DS4 = {"LP": "SQUARE", "MP": "TRIANGLE", "HP": "SHOULDER_RIGHT", "LK": "CROSS", "MK": "CIRCLE",
+       "HK": "TRIGGER_RIGHT", "START": "OPTIONS", "COIN": "SHARE"}
+PAD_TYPES = ("Xbox 360", "DualShock 4")
 
 
 def make_stick(cfg, key="layout"):
@@ -47,18 +51,20 @@ def make_stick(cfg, key="layout"):
 class Pad:
     """One player: a Stick and the virtual pad it drives."""
 
-    def __init__(self, stick):
-        self.stick = stick
+    def __init__(self, stick, kind="Xbox 360"):
+        self.stick, self.kind = stick, kind
         self.out = (0, 0, frozenset())
         self.vg = None
         self.history = deque(maxlen=64)     # (t, out) of every change the game gets
 
     def open(self):
         import vgamepad as vg
-        self.vg = vg.VX360Gamepad()
+        self.vg = vg.VDS4Gamepad() if self.kind == "DualShock 4" else vg.VX360Gamepad()
 
     def slot(self):
         """XInput slot of this pad (0-3), or None if it has none yet."""
+        if self.kind != "Xbox 360":
+            return None                     # a DualShock 4 has no XInput slot
         try:
             return self.vg.get_index() - 1 if self.vg else None   # ViGEm user index is 1-based
         except Exception:
@@ -71,7 +77,9 @@ class Pad:
             return False
         self.out = out
         self.history.append((t, out))
-        if self.vg:
+        if self.vg and self.kind == "DualShock 4":
+            self._send_ds4(x, y, btn)
+        elif self.vg:
             import vgamepad as vg
             B = vg.XUSB_BUTTON
             mask = 0
@@ -91,6 +99,24 @@ class Pad:
             self.vg.update()
         return True
 
+    def _send_ds4(self, x, y, btn):
+        import vgamepad as vg
+        D = vg.DS4_DPAD_DIRECTIONS
+        dpad = {(0, 1): D.DS4_BUTTON_DPAD_NORTH, (1, 1): D.DS4_BUTTON_DPAD_NORTHEAST, (1, 0): D.DS4_BUTTON_DPAD_EAST,
+                (1, -1): D.DS4_BUTTON_DPAD_SOUTHEAST, (0, -1): D.DS4_BUTTON_DPAD_SOUTH,
+                (-1, -1): D.DS4_BUTTON_DPAD_SOUTHWEST, (-1, 0): D.DS4_BUTTON_DPAD_WEST,
+                (-1, 1): D.DS4_BUTTON_DPAD_NORTHWEST}.get((x, y), D.DS4_BUTTON_DPAD_NONE)
+        g = self.vg
+        g.reset()
+        g.directional_pad(direction=dpad)
+        g.left_joystick(x_value=min(255, 128 + x * 128), y_value=min(255, 128 - y * 128))   # DS4: 0 = up
+        for b in btn:
+            name = DS4[b]
+            g.press_button(button=getattr(vg.DS4_BUTTONS, "DS4_BUTTON_" + name))
+            if name == "TRIGGER_RIGHT":
+                g.right_trigger(value=255)
+        g.update()
+
     def close(self):
         if self.vg:
             self.vg.reset()
@@ -108,7 +134,8 @@ class Fixer:
         self.enabled = True
         self.released = False           # panic key pressed: every keyboard is free until turned on again
         self.lock = threading.RLock()
-        self.pads = [Pad(make_stick(cfg, LAYOUT_KEYS[i])) for i in range(self.players)]
+        self.pads = [Pad(make_stick(cfg, LAYOUT_KEYS[i]), cfg.get("pad_type", PAD_TYPES[0]))
+                     for i in range(self.players)]
         self.wake = threading.Event()
         self.running = False
         self.raw = set()            # every key the keyboards report as held, mapped or not

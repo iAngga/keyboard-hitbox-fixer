@@ -311,6 +311,15 @@ class Main(QMainWindow):
         b.clicked.connect(self.game_layout)
         row.addWidget(b)
         cl.addLayout(row)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Controller type the game sees:"))
+        from .winio import PAD_TYPES
+        self.pad_type = QComboBox()
+        self.pad_type.addItems(PAD_TYPES)
+        self.pad_type.setCurrentText(self.cfg.get("pad_type", PAD_TYPES[0]))
+        self.pad_type.currentTextChanged.connect(self.set_pad_type)
+        row.addWidget(self.pad_type, 1)
+        cl.addLayout(row)
         self.game_note = QLabel()
         self.game_note.setWordWrap(True)
         cl.addWidget(self.game_note)
@@ -462,9 +471,10 @@ class Main(QMainWindow):
             "; = LP+MP+HP (3P, combo key, macro); N M , = LK MK HK; . = LK+MK+HK (3K, combo key, macro); "
             "Enter = Start; Backspace = Coin.",
         "Street Fighter V":
-            "SFV reads the virtual Xbox controllers directly; nothing to map in most cases. Its default Xbox "
-            "buttons are the same as this app's: X = LP, Y = MP, RB = HP, A = LK, B = MK, RT = HK, Start = Menu, "
-            "Back = View. If you changed them, use Options > Button Config > Reset to default.\n"
+            "If SFV does not see the Xbox controllers, set 'Controller type' to DualShock 4: SFV reads PlayStation "
+            "pads natively. Buttons: Square = LP, Triangle = MP, R1 = HP, Cross = LK, Circle = MK, R2 = HK, "
+            "Options = Start, Share = Back. On Xbox: X = LP, Y = MP, RB = HP, A = LK, B = MK, RT = HK. These are "
+            "SFV's defaults; if you changed them, use Options > Button Config > Reset to default.\n"
             "Default keys (P1 and P2): A S D = left, down, right, Space = up; J K L = LP MP HP; "
             "; = MP+MK (V-Skill, combo key, macro); N M , = LK MK HK; . = HP+HK (V-Trigger, combo key, macro); "
             "Enter = Start; Backspace = Back.\n"
@@ -478,13 +488,24 @@ class Main(QMainWindow):
         parts = []
         for i, pad in enumerate(self.fx.pads):
             s = pad.slot() if hasattr(pad, "slot") else None
-            text = f"P{i + 1} = controller {s + 1} (XInput {s})" if s is not None else f"P{i + 1} = no controller yet"
+            if getattr(pad, "kind", "Xbox 360") != "Xbox 360":
+                text = f"P{i + 1} = {pad.kind}"
+            elif s is not None:
+                text = f"P{i + 1} = controller {s + 1} (XInput {s})"
+            else:
+                text = f"P{i + 1} = no controller yet"
             if self.multi() and i < len(getattr(self.fx, "devs", [])) and self.fx.devs[i] is None:
                 text += f" <span style='color:{WARN}'>- no keyboard chosen, this pad never moves</span>"
             parts.append(text)
         if not self.fx.enabled:
             parts.append(f"<span style='color:{WARN}'>App is off (F8): pads send nothing</span>")
         self.slot_note.setText(" · ".join(parts))
+
+    def set_pad_type(self, kind):
+        """Xbox 360 or DualShock 4. The pads are made again, so the game sees new controllers."""
+        self.cfg["pad_type"] = kind
+        self.save()
+        self.start_fixer()
 
     def set_game(self, game):
         self.cfg["game"] = game

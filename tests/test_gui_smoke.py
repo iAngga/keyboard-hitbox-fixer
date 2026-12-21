@@ -65,6 +65,8 @@ class GuiSmoke(unittest.TestCase):
             w.game_layout()
             self.assertEqual(w.cfg["p2_layout"]["186"], "MP+MK")
             self.assertIn("V-Trigger", w.game_note.text())
+            w.pad_type.setCurrentText("DualShock 4")
+            self.assertEqual(w.cfg["pad_type"], "DualShock 4")
             w.show_slots()
             self.assertIn("P1", w.slot_note.text())
             w.ov_check.setChecked(True)
