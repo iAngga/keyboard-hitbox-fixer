@@ -61,6 +61,12 @@ class GuiSmoke(unittest.TestCase):
             w.set_view(1, 0)
             self.assertEqual(w.views[1].style, "Hitbox")
             self.assertEqual(w.views[0].style, "Keyboard")
+            w.game.setCurrentText("Street Fighter V")
+            w.game_layout()
+            self.assertEqual(w.cfg["p2_layout"]["186"], "MP+MK")
+            self.assertIn("V-Trigger", w.game_note.text())
+            w.show_slots()
+            self.assertIn("P1", w.slot_note.text())
             w.ov_check.setChecked(True)
             self.assertTrue(w.overlay.isVisible())
             w.set_mode(0)                                  # rebuilds the overlay for one player

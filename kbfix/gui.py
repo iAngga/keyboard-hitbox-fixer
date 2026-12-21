@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QGrid
 
 from . import fbneo, padlist
 from .visual import STYLES, HistoryView, Overlay, PlayerView
-from .core import BUTTONS, DEFAULT_LAYOUT, DIRS, combo, frame_of, is_macro, keys_for, poll_estimate
+from .core import BUTTONS, DEFAULT_LAYOUT, GAMES, DIRS, combo, frame_of, is_macro, keys_for, poll_estimate
 from .keynames import name
 
 # a release build (PyInstaller) keeps data/ next to the exe
@@ -48,7 +48,7 @@ DRIVER_HELP = ("Separate keyboards need the free Interception driver:\n"
 def default_cfg():
     lay = {str(k): v for k, v in DEFAULT_LAYOUT.items()}
     return {"mode": "hook", "layout": lay, "p2_layout": dict(lay), "players": [None, None],
-            "socd_x": "neutral", "socd_y": "up", "tournament": False}
+            "socd_x": "neutral", "socd_y": "up", "tournament": False, "game": next(iter(GAMES))}
 
 
 def load_cfg():
@@ -179,6 +179,9 @@ class Main(QMainWindow):
             self.views.append(pv)
             self.histories.append(hv)
         cl.addLayout(views)
+        self.slot_note = QLabel()
+        self.slot_note.setWordWrap(True)
+        cl.addWidget(self.slot_note)
         row = QHBoxLayout()
         self.ov_check = QCheckBox("Overlay on top of the game (drag it to move)")
         self.ov_check.toggled.connect(self.show_overlay)
@@ -275,7 +278,7 @@ class Main(QMainWindow):
         add = QPushButton("Add a key…", objectName="primary")
         add.clicked.connect(self.start_listen)
         row.addWidget(add)
-        dflt = QPushButton("Default 3rd Strike layout")
+        dflt = QPushButton("Default layout for the game")
         dflt.clicked.connect(self.default_layout)
         row.addWidget(dflt)
         row.addStretch()
@@ -297,17 +300,22 @@ class Main(QMainWindow):
                             "Check what your tournament allows."))
         lay.addWidget(c)
 
-        c, cl = card("Game setup: 3rd Strike in Fightcade")
-        cl.addWidget(QLabel(
-            "Each player is an Xbox 360 controller. P1 is made first, so it is the first controller.\n"
-            "Use 'Auto map' below, or in 3rd Strike press F5 and map each player by hand: "
-            "D-pad or stick = directions, X = LP, Y = MP, RB = HP, A = LK, B = MK, RT = HK, Start = Start, "
-            "Back = Coin.\n"
-            "Default keys (P1 and P2): A S D = left, down, right, Space = up; J K L = LP MP HP; "
-            "; = LP+MP+HP (3P, combo key, macro); N M , = LK MK HK; . = LK+MK+HK (3K, combo key, macro); "
-            "Enter = Start; Backspace = Coin.\n"
-            "Other virtual pads (for example Melee Tuner) take controller slots too: close them first so "
-            "P1 and P2 keep their numbers."))
+        c, cl = card("Game setup")
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Game:"))
+        self.game = QComboBox()
+        self.game.addItems(list(GAMES))
+        self.game.setCurrentText(self.cfg.get("game", next(iter(GAMES))))
+        row.addWidget(self.game, 1)
+        b = QPushButton("Use this game's layout for P1 and P2")
+        b.clicked.connect(self.game_layout)
+        row.addWidget(b)
+        cl.addLayout(row)
+        self.game_note = QLabel()
+        self.game_note.setWordWrap(True)
+        cl.addWidget(self.game_note)
+        self.game.currentTextChanged.connect(self.set_game)
+        self.set_game(self.game.currentText())
         lay.addWidget(c)
 
         c, cl = card("Auto map Fightcade (3rd Strike)")
@@ -439,7 +447,57 @@ class Main(QMainWindow):
         return self.cfg.setdefault(self.lay_key(), dict(self.cfg["layout"]))
 
     def default_layout(self):
-        self.cfg[self.lay_key()] = {str(k): val for k, val in DEFAULT_LAYOUT.items()}
+        lay = GAMES.get(self.cfg.get("game"), DEFAULT_LAYOUT)
+        self.cfg[self.lay_key()] = {str(k): val for k, val in lay.items()}
+        self.save()
+        self.fill_table()
+
+    GAME_NOTES = {
+        "3rd Strike (Fightcade)":
+            "Each player is an Xbox 360 controller. P1 is made first, so it is the first controller.\n"
+            "Use 'Auto map' below, or in 3rd Strike press F5 and map each player by hand: "
+            "D-pad or stick = directions, X = LP, Y = MP, RB = HP, A = LK, B = MK, RT = HK, Start = Start, "
+            "Back = Coin.\n"
+            "Default keys (P1 and P2): A S D = left, down, right, Space = up; J K L = LP MP HP; "
+            "; = LP+MP+HP (3P, combo key, macro); N M , = LK MK HK; . = LK+MK+HK (3K, combo key, macro); "
+            "Enter = Start; Backspace = Coin.",
+        "Street Fighter V":
+            "SFV reads the virtual Xbox controllers directly; nothing to map in most cases. Its default Xbox "
+            "buttons are the same as this app's: X = LP, Y = MP, RB = HP, A = LK, B = MK, RT = HK, Start = Menu, "
+            "Back = View. If you changed them, use Options > Button Config > Reset to default.\n"
+            "Default keys (P1 and P2): A S D = left, down, right, Space = up; J K L = LP MP HP; "
+            "; = MP+MK (V-Skill, combo key, macro); N M , = LK MK HK; . = HP+HK (V-Trigger, combo key, macro); "
+            "Enter = Start; Backspace = Back.\n"
+            "Turn the app on before SFV starts. In the separate-keyboards mode every player needs a keyboard "
+            "(Choose keyboard...), or that pad stays still. In Versus, each player presses a button on their own "
+            "keyboard to join. SFV takes keyboard input from the main keyboard as P1 too: keep it away.",
+    }
+
+    def show_slots(self):
+        """Which controller slot each pad has, and players that cannot move yet."""
+        parts = []
+        for i, pad in enumerate(self.fx.pads):
+            s = pad.slot() if hasattr(pad, "slot") else None
+            text = f"P{i + 1} = controller {s + 1} (XInput {s})" if s is not None else f"P{i + 1} = no controller yet"
+            if self.multi() and i < len(getattr(self.fx, "devs", [])) and self.fx.devs[i] is None:
+                text += f" <span style='color:{WARN}'>- no keyboard chosen, this pad never moves</span>"
+            parts.append(text)
+        if not self.fx.enabled:
+            parts.append(f"<span style='color:{WARN}'>App is off (F8): pads send nothing</span>")
+        self.slot_note.setText(" · ".join(parts))
+
+    def set_game(self, game):
+        self.cfg["game"] = game
+        if getattr(self, "fx", None) is None:      # still building the window
+            self.game_note.setText(self.GAME_NOTES.get(game, ""))
+            return
+        self.game_note.setText(self.GAME_NOTES.get(game, "") + "\nOther virtual pads (for example Melee Tuner) "
+                               "take controller slots too: close them so P1 and P2 keep their numbers.")
+        self.save()
+
+    def game_layout(self):
+        lay = {str(k): v for k, v in GAMES[self.cfg["game"]].items()}
+        self.cfg["layout"], self.cfg["p2_layout"] = lay, dict(lay)
         self.save()
         self.fill_table()
 
@@ -700,6 +758,7 @@ class Main(QMainWindow):
         self._tick = getattr(self, "_tick", 0) + 1
         if self._tick % 10 == 0:
             self.show_latency()
+            self.show_slots()
         if self.multi():
             if getattr(fx, "last_assigned", None):
                 fx.last_assigned = None

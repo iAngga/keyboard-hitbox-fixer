@@ -185,3 +185,9 @@ DEFAULT_LAYOUT = {   # hitbox style for 3rd Strike (Fightcade, FBNeo sfiii3nr1);
     0x4E: "LK", 0x4D: "MK", 0xBC: "HK", 0xBE: "LK+MK+HK",            # N M , .   (. = 3K, macro)
     0x0D: "START", 0x08: "COIN",                                     # Enter, Backspace
 }
+SF5_LAYOUT = dict(DEFAULT_LAYOUT)   # Street Fighter V: same keys; ; = V-Skill (MP+MK), . = V-Trigger (HP+HK), macros
+SF5_LAYOUT.update({0xBA: "MP+MK", 0xBE: "HP+HK"})
+GAMES = {           # name: default layout for that game
+    "3rd Strike (Fightcade)": DEFAULT_LAYOUT,
+    "Street Fighter V": SF5_LAYOUT,
+}

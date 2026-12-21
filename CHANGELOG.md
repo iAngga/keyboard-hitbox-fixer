@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- Street Fighter V: pick the game in Game setup; SFV layout with V-Skill (`;`, MP+MK) and V-Trigger (`.`, HP+HK) combo keys (macros) and setup notes.
+- Live card shows which controller slot each player's pad has, and warns when a player has no keyboard or the app is off.
+
 ## v0.1.1 - 2026-12-18
 
 ### Fixed

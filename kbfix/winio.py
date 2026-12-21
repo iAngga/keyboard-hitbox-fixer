@@ -57,6 +57,13 @@ class Pad:
         import vgamepad as vg
         self.vg = vg.VX360Gamepad()
 
+    def slot(self):
+        """XInput slot of this pad (0-3), or None if it has none yet."""
+        try:
+            return self.vg.get_index() - 1 if self.vg else None   # ViGEm user index is 1-based
+        except Exception:
+            return None
+
     def send(self, t, enabled):
         """Push the current state to the pad. True if it changed."""
         x, y, btn = out = self.stick.output(t) if enabled else (0, 0, frozenset())
